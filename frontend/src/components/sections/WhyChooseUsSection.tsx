@@ -151,7 +151,7 @@ export default function WhyChooseUsSection() {
               } p-4 sm:p-5 rounded-2xl bg-[#0A3663] text-white border-2 border-[#0A3663] hover:border-[#0098DA] shadow-xs transition-all duration-200 flex-col justify-between h-full group`}
             >
               <div>
-                <span className="text-[10px] font-bold text-[#0098DA] uppercase tracking-wider block">
+                <span className="text-[10px] font-bold text-sky-300 uppercase tracking-wider block">
                   Ready to Start?
                 </span>
                 <h3 className="text-sm sm:text-base font-bold text-white mt-0.5 leading-snug">
@@ -162,7 +162,7 @@ export default function WhyChooseUsSection() {
                 href={`https://wa.me/${ACADEMY_INFO.whatsappNumber}?text=${encodeURIComponent('Hi RK International Language Academy, I would like to inquire about booking a seat in the upcoming IELTS/PTE batch.')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2.5 inline-flex items-center justify-between w-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all shadow-xs"
+                className="mt-2.5 inline-flex items-center justify-between w-full bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-all shadow-xs"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <WhatsAppIcon className="w-3.5 h-3.5 text-white shrink-0" />

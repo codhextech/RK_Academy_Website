@@ -162,7 +162,7 @@ export default function CoursesOverviewSection({
 
           <Link
             href="/ielts-courses"
-            className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[#0098DA] hover:text-[#0A3663] transition-colors group shrink-0 self-center sm:self-end pb-0.5"
+            className="inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[#006699] hover:text-[#0A3663] transition-colors group shrink-0 self-center sm:self-end pb-0.5"
           >
             <span>View All {COURSES.length} Programs</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -226,8 +226,8 @@ export default function CoursesOverviewSection({
               <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
                 <div className="space-y-3">
                   {/* Provider Tag */}
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0098DA]">
-                    <span className="w-2 h-2 rounded-full bg-[#0098DA]" />
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#006699]">
+                    <span className="w-2 h-2 rounded-full bg-[#006699]" />
                     <span>RK International Academy</span>
                   </div>
 
@@ -258,6 +258,7 @@ export default function CoursesOverviewSection({
                 <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center gap-2">
                   <Link
                     href={course.linkHref}
+                    aria-label={`View Syllabus for ${course.title}`}
                     className="flex-1 text-center py-2.5 px-3 rounded-xl font-bold text-xs border-2 border-[#0A3663] text-[#0A3663] hover:bg-slate-50 transition-colors truncate"
                   >
                     View Syllabus
@@ -266,7 +267,7 @@ export default function CoursesOverviewSection({
                     href={`https://wa.me/${ACADEMY_INFO.whatsappNumber}?text=${encodeURIComponent(`Hi RK International Language Academy, I would like to inquire about the ${course.title} course (fees, schedule & syllabus).`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 text-center py-2.5 px-3 rounded-xl font-bold text-xs bg-[#25D366] hover:bg-[#1EBE5D] text-white flex items-center justify-center gap-1.5 transition-colors shadow-xs active:scale-95 truncate"
+                    className="flex-1 text-center py-2.5 px-3 rounded-xl font-bold text-xs bg-[#15803D] hover:bg-[#166534] text-white flex items-center justify-center gap-1.5 transition-colors shadow-xs active:scale-95 truncate"
                   >
                     <WhatsAppIcon className="w-3.5 h-3.5 text-white shrink-0" />
                     <span className="truncate">WhatsApp Inquiry</span>
@@ -289,19 +290,23 @@ export default function CoursesOverviewSection({
       </div>
 
       {/* Carousel Slide Indicators / Dots */}
-      <div className="flex items-center justify-center gap-2 mt-4 sm:mt-5">
+      <div className="flex items-center justify-center gap-1 mt-4 sm:mt-5">
         {COURSES.map((_, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => scrollToIndex(idx)}
             aria-label={`Go to course slide ${idx + 1}`}
-            className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
-              activeCourseIndex === idx
-                ? 'w-8 bg-[#0098DA]'
-                : 'w-2.5 bg-slate-300 hover:bg-slate-400'
-            }`}
-          />
+            className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center cursor-pointer"
+          >
+            <span
+              className={`block h-2.5 rounded-full transition-all duration-300 ${
+                activeCourseIndex === idx
+                  ? 'w-8 bg-[#0070A8]'
+                  : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+              }`}
+            />
+          </button>
         ))}
       </div>
       </div>

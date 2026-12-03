@@ -64,6 +64,17 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="scroll-smooth" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <link
+          rel="preconnect"
+          href="https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="dns-prefetch"
+          href="https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev"
+        />
+      </head>
       <body
         className="min-h-screen flex flex-col bg-white text-slate-800 antialiased selection:bg-[#0098DA] selection:text-white"
         suppressHydrationWarning

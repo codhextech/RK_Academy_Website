@@ -71,11 +71,12 @@ export default function HeroSection({
 }: HeroSectionProps) {
   const [wordIndex, setWordIndex] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [mountExtraSlides, setMountExtraSlides] = useState(false);
 
   // Smooth count-up stats
-  const [passRate, setPassRate] = useState(0);
-  const [studentsCount, setStudentsCount] = useState(0);
-  const [ratingVal, setRatingVal] = useState(0);
+  const [passRate, setPassRate] = useState(98);
+  const [studentsCount, setStudentsCount] = useState(500);
+  const [ratingVal, setRatingVal] = useState(4.9);
 
   // Rotate headline keyword every 3.2s
   useEffect(() => {
@@ -85,9 +86,18 @@ export default function HeroSection({
     return () => clearInterval(timer);
   }, []);
 
+  // Defer mounting slides 2-5 until after initial LCP paint so slide 0 loads at full speed
+  useEffect(() => {
+    const deferTimer = setTimeout(() => {
+      setMountExtraSlides(true);
+    }, 2800);
+    return () => clearTimeout(deferTimer);
+  }, []);
+
   // Auto-advance full background hero photo smoothly every 5s
   useEffect(() => {
     const timer = setInterval(() => {
+      setMountExtraSlides(true);
       setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
     }, 5000);
     return () => clearInterval(timer);
@@ -127,23 +137,24 @@ export default function HeroSection({
       {/* ============================================================== */}
       <div className="absolute inset-0 z-0 overflow-hidden bg-[#061A33]">
         {HERO_SLIDES.map((slide, idx) => {
+          if (idx > 0 && !mountExtraSlides) return null;
           const isActive = idx === slideIndex;
           return (
             <div
               key={slide.src}
-              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-                isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
-              }`}
+              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+                }`}
             >
               <Image
                 src={slide.src}
                 alt={slide.alt}
                 fill
                 priority={idx === 0}
+                fetchPriority={idx === 0 ? 'high' : 'low'}
+                quality={80}
                 sizes="100vw"
-                className={`object-cover object-center lg:object-[65%_center] ${
-                  isActive ? 'animate-rk-ken-burns' : ''
-                }`}
+                className={`object-cover object-center lg:object-[65%_center] ${isActive ? 'animate-rk-ken-burns' : ''
+                  }`}
               />
             </div>
           );
@@ -215,7 +226,7 @@ export default function HeroSection({
           <div className="space-y-2.5">
             <h1 className="text-3xl sm:text-4xl lg:text-[42px] xl:text-[46px] font-extrabold text-white tracking-tight leading-[1.1] drop-shadow-xs">
               Achieve Band <span className="text-[#38BDF8]">7.5+</span> in
-              <span className="block mt-1 min-h-[1.2em] overflow-hidden">
+              <span className="block mt-1 min-h-[2.3em] overflow-hidden">
                 <span
                   key={wordIndex}
                   className="inline-block animate-rk-word-enter bg-gradient-to-r from-[#38BDF8] via-[#7DD3FC] to-[#0098DA] bg-clip-text text-transparent"
@@ -235,7 +246,7 @@ export default function HeroSection({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-0.5">
             <Link
               href="/register"
-              className="group relative overflow-hidden inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-[#0098DA] to-[#38BDF8] hover:from-[#0284C7] hover:to-[#0098DA] text-white font-extrabold text-sm shadow-[0_10px_28px_rgba(0,152,218,0.4)] hover:shadow-[0_14px_34px_rgba(56,189,248,0.5)] transition-all duration-300 active:scale-[0.98]"
+              className="group relative overflow-hidden inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-[#0070A8] to-[#0085C7] hover:from-[#005E8E] hover:to-[#0070A8] text-white font-extrabold text-sm shadow-[0_10px_28px_rgba(0,112,168,0.4)] hover:shadow-[0_14px_34px_rgba(0,133,199,0.5)] transition-all duration-300 active:scale-[0.98]"
             >
               {/* Hover Shine Sweep */}
               <span
@@ -283,10 +294,10 @@ export default function HeroSection({
             </div>
 
             <div className="px-2 sm:px-4">
-              <p className="text-xl sm:text-2xl font-extrabold text-[#0098DA] tabular-nums leading-none">
+              <p className="text-xl sm:text-2xl font-extrabold text-[#0070A8] tabular-nums leading-none">
                 {studentsCount}+
               </p>
-              <p className="text-[10px] sm:text-[11px] text-slate-500 font-semibold mt-1 leading-tight">
+              <p className="text-[10px] sm:text-[11px] text-slate-600 font-semibold mt-1 leading-tight">
                 Students Guided Abroad
               </p>
             </div>

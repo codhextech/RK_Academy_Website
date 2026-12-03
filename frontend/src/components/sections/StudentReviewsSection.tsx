@@ -223,7 +223,7 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
         {/* Top Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-6 md:mb-8 text-center md:text-left">
           <div className="max-w-2xl">
-            <span className="text-xs font-bold text-[#0098DA] bg-sky-50 px-3 py-1 rounded-full border border-sky-100 uppercase tracking-wider">
+            <span className="text-xs font-bold text-[#006699] bg-sky-50 px-3 py-1 rounded-full border border-sky-100 uppercase tracking-wider">
               100% Authentic Student Proof
             </span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#0A3663] mt-2">
@@ -314,17 +314,17 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
                     {/* Destination & Date tag */}
                     <div className="bg-sky-100/60 rounded-lg px-3 py-1.5 flex items-center justify-between text-[11px] text-[#0A3663] font-semibold">
                       <span className="truncate pr-2">{rev.destination || 'RK International Academy'}</span>
-                      <span className="text-slate-500 font-normal shrink-0">{rev.date || 'Verified'}</span>
+                      <span className="text-slate-700 font-medium shrink-0">{rev.date || 'Verified'}</span>
                     </div>
 
                     {/* Star Rating */}
                     <div className="flex items-center gap-1.5">
-                      <div className="flex gap-1 text-amber-400">
+                      <div className="flex gap-1 text-amber-500">
                         {[...Array(rev.rating || 5)].map((_, i) => (
                           <Star key={i} className="w-3.5 h-3.5 fill-current" />
                         ))}
                       </div>
-                      <span className="text-[11px] font-bold text-slate-400">5.0 / 5.0</span>
+                      <span className="text-[11px] font-bold text-slate-600">5.0 / 5.0</span>
                     </div>
 
                     {/* Review Comment / English text */}
@@ -369,12 +369,12 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
                             subtitle: `${rev.course} • Verified Handwritten Student Note`,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0098DA] hover:text-[#0A3663] bg-sky-50 hover:bg-sky-100 border border-sky-200/80 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer group/btn"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006699] hover:text-[#0A3663] bg-sky-50 hover:bg-sky-100 border border-sky-200/80 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer group/btn"
                         title="Click to view original handwritten note full-screen"
                       >
-                        <FileCheck className="w-3.5 h-3.5 text-[#0098DA]" />
+                        <FileCheck className="w-3.5 h-3.5 text-[#006699]" />
                         <span>Inspect Note</span>
-                        <Maximize2 className="w-3 h-3 text-slate-400 group-hover/btn:text-[#0098DA]" />
+                        <Maximize2 className="w-3 h-3 text-slate-500 group-hover/btn:text-[#006699]" />
                       </button>
                     ) : (
                       <span className="text-[11px] text-slate-400">Verified Alumni</span>
@@ -406,19 +406,23 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
         </div>
 
         {/* Carousel Slide Indicators / Dots */}
-        <div className="flex items-center justify-center gap-2 mt-4 sm:mt-5">
+        <div className="flex items-center justify-center gap-0.5 mt-4 sm:mt-5">
           {reviews.slice(0, Math.min(reviews.length, 12)).map((_, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => scrollToIndex(idx)}
               aria-label={`Go to review slide ${idx + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                activeSlideIndex === idx
-                  ? 'w-7 bg-[#0098DA]'
-                  : 'w-2 bg-slate-300 hover:bg-slate-400'
-              }`}
-            ></button>
+              className="min-w-[26px] min-h-[26px] inline-flex items-center justify-center cursor-pointer"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all duration-300 ${
+                  activeSlideIndex === idx
+                    ? 'w-7 bg-[#0070A8]'
+                    : 'w-2 bg-slate-300 hover:bg-slate-400'
+                }`}
+              />
+            </button>
           ))}
         </div>
 

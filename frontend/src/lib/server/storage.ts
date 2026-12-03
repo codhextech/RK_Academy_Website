@@ -73,6 +73,7 @@ export async function saveUploadedFile(file: File): Promise<StoredImage> {
           Key: key,
           Body: buffer,
           ContentType: file.type || 'image/jpeg',
+          CacheControl: 'public, max-age=31536000, immutable',
         })
       );
 

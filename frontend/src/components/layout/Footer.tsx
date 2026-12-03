@@ -103,11 +103,11 @@ export default function Footer() {
                 <div className="space-y-1.5 pt-0.5">
                   <div className="flex items-start gap-1.5 sm:gap-2">
                     <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0098DA] shrink-0 mt-0.5" />
-                    <div className="flex flex-col space-y-0.5">
-                      <a href={`tel:${ACADEMY_INFO.phone1Raw}`} className="hover:text-white font-semibold hover:underline">
+                    <div className="flex flex-col space-y-1">
+                      <a href={`tel:${ACADEMY_INFO.phone1Raw}`} className="inline-block py-1 hover:text-white font-semibold hover:underline">
                         {ACADEMY_INFO.phone1Formatted}
                       </a>
-                      <a href={`tel:${ACADEMY_INFO.phone2Raw}`} className="hover:text-white font-semibold hover:underline">
+                      <a href={`tel:${ACADEMY_INFO.phone2Raw}`} className="inline-block py-1 hover:text-white font-semibold hover:underline">
                         {ACADEMY_INFO.phone2Formatted}
                       </a>
                     </div>

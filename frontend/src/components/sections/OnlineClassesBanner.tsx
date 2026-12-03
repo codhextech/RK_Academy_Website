@@ -41,7 +41,7 @@ export default function OnlineClassesBanner() {
             <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 justify-center">
               <Link
                 href="/online-ielts-classes"
-                className="w-full text-center bg-[#0098DA] hover:bg-[#0080B8] text-white py-3.5 px-6 rounded-xl font-bold text-sm transition-all shadow-lg shadow-sky-900/30 flex items-center justify-center gap-2 active:scale-[0.98]"
+                className="w-full text-center bg-[#006699] hover:bg-[#005580] text-white py-3.5 px-6 rounded-xl font-bold text-sm transition-all shadow-lg shadow-sky-900/30 flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 <Laptop className="w-4 h-4" />
                 <span>Explore Online Timetable</span>

@@ -25,7 +25,7 @@ export default function VisionMissionSection() {
 
           <Link
             href="/about"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0098DA] hover:text-[#0A3663] transition-colors self-start md:self-end group"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#006699] hover:text-[#0A3663] transition-colors self-start md:self-end group"
           >
             <span>Learn More About Our Academy</span>
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />

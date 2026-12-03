@@ -1,16 +1,16 @@
 @keyframes pulse-subtle {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.35);
   }
   50% {
     transform: scale(1.05);
-    box-shadow: 0 6px 20px rgba(37, 211, 102, 0.55);
   }
 }
 
 .animate-pulse-subtle {
+  box-shadow: 0 4px 16px rgba(37, 211, 102, 0.45);
   animation: pulse-subtle 2.5s infinite ease-in-out;
+  will-change: transform;
 }
 
 @keyframes float {
