@@ -15,6 +15,7 @@ import { getAcademySettings, getAllCourses, syncFromMongoDBIfNeeded } from '@/li
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
+  alternates: { canonical: '/ielts-courses' },
   title: 'Certified Diplomas & Language Courses in Kilinochchi | RK International Academy',
   description:
     'Explore accredited diploma programs and language preparations at RK International Language Academy: IELTS & UKVI, PTE Academic, Diplomas in English & IT, Sinhala, French DELF, and Dutch & Deutsch.',
@@ -87,6 +88,7 @@ export default async function CoursesHubPage() {
       {/* Course Cards Grid */}
       <section className="py-10 md:py-16">
         <div className="site-container space-y-12">
+          <p className="mb-4 text-sm text-slate-500">Branded course photos are AI-generated illustrations.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {courses.map((course) => {
               const linkHref =
@@ -106,6 +108,7 @@ export default async function CoursesHubPage() {
                         src={course.image}
                         alt={course.title}
                         fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />

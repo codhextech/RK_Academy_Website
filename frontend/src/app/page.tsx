@@ -1,16 +1,17 @@
 import React from 'react';
 import StartupPreloader from '@/components/common/StartupPreloader';
 import HeroSection from '@/components/sections/HeroSection';
-import MarqueeTicker from '@/components/common/MarqueeTicker';
 import CoursesOverviewSection, { CourseOverviewCard } from '@/components/sections/CoursesOverviewSection';
 import WhyChooseUsSection from '@/components/sections/WhyChooseUsSection';
 import VisionMissionSection from '@/components/sections/VisionMissionSection';
 import StudentReviewsSection from '@/components/sections/StudentReviewsSection';
 import OnlineClassesBanner from '@/components/sections/OnlineClassesBanner';
 import FaqAccordionSection from '@/components/sections/FaqAccordionSection';
-import { R2_MEDIA } from '@/lib/constants';
+import { R2_MEDIA, resolveAcademyImage } from '@/lib/constants';
 import { ACADEMY_COURSES } from '@/lib/coursesData';
 import { getAcademySettings, getAllCourses, getStudentStories, syncFromMongoDBIfNeeded } from '@/lib/server/store';
+
+export const metadata = { alternates: { canonical: '/' } };
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ export default async function HomePage() {
       {/* 1. Hero with local Kilinochchi targeting & CTA */}
       <HeroSection
         watermarkUrl={settings.watermarkUrl || R2_MEDIA.brand.watermark}
-        heroClassroomUrl={settings.heroClassroomUrl || R2_MEDIA.brand.heroClassroom}
+        heroClassroomUrl={resolveAcademyImage(settings.heroClassroomUrl || R2_MEDIA.brand.heroClassroom)}
         whatsappNumber={settings.whatsapp}
       />
 
@@ -69,7 +70,7 @@ export default async function HomePage() {
       <VisionMissionSection />
 
       {/* 4. Student Reviews & Testimonials Showcase (With Interactive Submit Option) */}
-      <StudentReviewsSection initialStories={stories} />
+      <StudentReviewsSection initialStories={stories.length ? stories.slice(0, 6) : undefined} />
 
       {/* 5. Online IELTS Classes Banner */}
       <OnlineClassesBanner />

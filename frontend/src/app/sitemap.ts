@@ -1,12 +1,14 @@
+import { SITE_URL } from '@/lib/constants';
 import type { MetadataRoute } from 'next';
 import { ACADEMY_COURSES } from '@/lib/coursesData';
 import { BLOG_POSTS } from '@/lib/blogData';
 import { getAllBlogs, getAllCourses, syncFromMongoDBIfNeeded } from '@/lib/server/store';
 
+export const dynamic = 'force-dynamic';
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await syncFromMongoDBIfNeeded();
-  const baseUrl = 'https://rkacademy.lk';
-  const now = new Date();
+  const baseUrl = SITE_URL;
 
   // 1. Core static pages
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -21,9 +23,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/contact',
     '/register',
     '/blog',
+    '/privacy',
+    '/terms',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
-    lastModified: now,
     changeFrequency: route === '' ? 'daily' : 'weekly',
     priority: route === '' ? 1.0 : 0.8,
   }));
@@ -33,7 +36,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const courseList = liveCourses.length > 0 ? liveCourses : ACADEMY_COURSES;
   const courseRoutes: MetadataRoute.Sitemap = courseList.map((course) => ({
     url: `${baseUrl}/ielts-courses/${course.slug}`,
-    lastModified: now,
     changeFrequency: 'weekly',
     priority: 0.9,
   }));
@@ -43,7 +45,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogList = liveBlogs.length > 0 ? liveBlogs : BLOG_POSTS;
   const blogRoutes: MetadataRoute.Sitemap = blogList.map((post) => ({
     url: `${baseUrl}/blog/${post.slug}`,
-    lastModified: now,
     changeFrequency: 'monthly',
     priority: 0.7,
   }));

@@ -5,6 +5,7 @@ import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import { ACADEMY_INFO } from '@/lib/constants';
 
 export const metadata = {
+  alternates: { canonical: '/online-ielts-classes' },
   title: 'Online IELTS Classes Sri Lanka | Live Zoom Classes | RK International',
   description:
     'Live interactive online IELTS classes from anywhere in Sri Lanka or overseas. Small batches, recorded lessons, personal speaking assessments with certified trainers.',

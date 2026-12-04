@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import { getBlogPostBySlug, getAllBlogSlugs, BLOG_POSTS, BlogPost } from '@/lib/blogData';
-import { ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
+import { SITE_URL, ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
 import {
   getAcademySettings,
   getAllBlogs,
@@ -33,6 +33,24 @@ export async function generateStaticParams() {
   const slugs = getAllBlogSlugs();
   return slugs.map((slug) => ({ slug }));
 }
+
+const officialVisaSources: Record<string, { title: string; url: string; summary: string }> = {
+  'uk-student-visa-ielts-requirements': {
+    title: 'UK Student visa English requirements',
+    url: 'https://www.gov.uk/student-visa/knowledge-of-english',
+    summary: 'How you can prove your English depends on your course level, sponsor and circumstances. Check the UK government guidance and ask your sponsor which evidence it accepts before booking a test.',
+  },
+  'canada-pr-express-entry-clb9-guide': {
+    title: 'Canada Express Entry language test requirements',
+    url: 'https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry/documents/language-test.html',
+    summary: 'Minimum language levels depend on the Express Entry program. If using IELTS, select General Training. If using Pearson, select PTE Core. Check the official score conversion tables for your program.',
+  },
+  'australia-migration-ielts-pte-scores': {
+    title: 'Australian visa English language requirements',
+    url: 'https://immi.homeaffairs.gov.au/help-support/meeting-our-requirements/english-language',
+    summary: 'The required English level depends on your visa subclass. Accepted tests and score tables can also depend on when you took your test. Confirm the requirements for your subclass and test date before booking.',
+  },
+};
 
 function buildResolvedBlogPost(slug: string): BlogPost | null {
   const liveBlog = getBlogBySlug(slug);
@@ -134,12 +152,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: post.metaDescription,
     keywords: post.keywords,
     alternates: {
-      canonical: `https://rkacademy.lk/blog/${post.slug}`,
+      canonical: `${SITE_URL}/blog/${post.slug}`,
     },
     openGraph: {
       title: post.metaTitle,
       description: post.metaDescription,
-      url: `https://rkacademy.lk/blog/${post.slug}`,
+      url: `${SITE_URL}/blog/${post.slug}`,
       siteName: 'RK International Language Academy',
       type: 'article',
       images: [
@@ -200,7 +218,7 @@ export default async function BlogPostPage({ params }: PageProps) {
     },
     mainEntityOfPage: {
       '@type': 'WebPage',
-      '@id': `https://rkacademy.lk/blog/${post.slug}`,
+      '@id': `${SITE_URL}/blog/${post.slug}`,
     },
   };
 
@@ -234,6 +252,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           readTime: p.readTime,
         }));
 
+  const officialVisaSource = officialVisaSources[post.slug];
   const relatedPosts = relatedPool.filter((p) => p.slug !== post.slug).slice(0, 3);
 
   return (
@@ -243,7 +262,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      {post.faqs.length > 0 && (
+      {!officialVisaSource && post.faqs.length > 0 && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
@@ -321,9 +340,18 @@ export default async function BlogPostPage({ params }: PageProps) {
                 />
               </div>
 
+              {officialVisaSource && (
+                <aside className="space-y-2 rounded-xl bg-sky-50 p-4 text-sm text-slate-700">
+                  <p>{officialVisaSource.summary}</p>
+                  <a href={officialVisaSource.url} className="font-semibold text-[#0A3663] underline">
+                    {officialVisaSource.title}
+                  </a>
+                </aside>
+              )}
+
               {/* Structured Article Sections */}
               <div className="space-y-8 text-slate-700 leading-relaxed text-sm sm:text-base">
-                {post.content.map((sec, idx) => (
+                {!officialVisaSource && post.content.map((sec, idx) => (
                   <div key={idx} className="space-y-4">
                     <h2 className="text-xl sm:text-2xl font-bold text-[#0A3663] border-b border-slate-100 pb-2">
                       {sec.heading}
@@ -350,7 +378,7 @@ export default async function BlogPostPage({ params }: PageProps) {
               </div>
 
               {/* FAQ Accordion / Section */}
-              {post.faqs.length > 0 && (
+              {!officialVisaSource && post.faqs.length > 0 && (
                 <div className="pt-8 border-t border-slate-200 space-y-4">
                   <div className="flex items-center gap-2">
                     <HelpCircle className="w-5 h-5 text-[#0098DA]" />

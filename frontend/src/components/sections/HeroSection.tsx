@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   ArrowRight,
-  Star,
   Laptop,
   Sparkles,
 } from 'lucide-react';
@@ -36,7 +35,7 @@ const HERO_SLIDES = [
     src: `${R2_PUBLIC_BASE}/uploads/event-ielts-academy-uniform-batch.jpg`,
     alt: 'RK International Language Academy IELTS Batch in Official Uniforms',
     caption: 'Official RK Academy IELTS Batch',
-    tag: 'British Council Referral Agent',
+    tag: 'Kilinochchi Campus',
   },
   {
     src: `${R2_PUBLIC_BASE}/uploads/event-mock-exam-practice-session.jpg`,
@@ -62,8 +61,8 @@ const COURSE_TAGS = [
   { name: 'IELTS Academic', href: '/ielts-courses/academic' },
   { name: 'IELTS General', href: '/ielts-courses/general-training' },
   { name: 'PTE Academic, General & Core', href: '/ielts-courses/pte-academic' },
-  { name: 'IELTS Life Skills (A1/B1)', href: '/student-success#section-results' },
-  { name: 'Spoken English', href: '/ielts-courses' },
+  { name: 'IELTS Life Skills (A1/B1)', href: '/ielts-courses/academic#ielts-life-skills' },
+  { name: 'Spoken English', href: '/ielts-courses/basic-diploma-english' },
 ];
 
 export default function HeroSection({
@@ -73,13 +72,9 @@ export default function HeroSection({
   const [slideIndex, setSlideIndex] = useState(0);
   const [mountExtraSlides, setMountExtraSlides] = useState(false);
 
-  // Smooth count-up stats
-  const [passRate, setPassRate] = useState(98);
-  const [studentsCount, setStudentsCount] = useState(500);
-  const [ratingVal, setRatingVal] = useState(4.9);
-
   // Rotate headline keyword every 3.2s
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(() => {
       setWordIndex((prev) => (prev + 1) % ROTATING_TRACKS.length);
     }, 3200);
@@ -88,6 +83,7 @@ export default function HeroSection({
 
   // Defer mounting slides 2-5 until after initial LCP paint so slide 0 loads at full speed
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const deferTimer = setTimeout(() => {
       setMountExtraSlides(true);
     }, 2800);
@@ -96,34 +92,12 @@ export default function HeroSection({
 
   // Auto-advance full background hero photo smoothly every 5s
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(() => {
       setMountExtraSlides(true);
       setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, []);
-
-  // Smooth ease-out count-up animation for stats on mount
-  useEffect(() => {
-    const duration = 1200;
-    const startTime = performance.now();
-    let frameId = 0;
-
-    const tick = (now: number) => {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3); // cubic ease-out
-
-      setPassRate(Math.round(eased * 98));
-      setStudentsCount(Math.round(eased * 500));
-      setRatingVal(Number((eased * 4.9).toFixed(1)));
-
-      if (progress < 1) {
-        frameId = requestAnimationFrame(tick);
-      }
-    };
-
-    frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
   }, []);
 
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -162,14 +136,14 @@ export default function HeroSection({
       </div>
 
       {/* ============================================================== */}
-      {/* DIRECTIONAL BLUR + DARK GRADIENT + SUBTLE SQUARE GRID OVERLAY  */}
-      {/* Left side blurred & dark for crisp text; right side clear      */}
+      {/* DIRECTIONAL BLUR + CLEAN BLACK OVERLAY + SUBTLE SQUARE GRID    */}
+      {/* Left side softly blurred + sleek black tint across full image  */}
       {/* ============================================================== */}
 
-      {/* Mobile / Tablet readable backdrop */}
+      {/* Mobile / Tablet clean black overlay with subtle blur */}
       <div
         aria-hidden="true"
-        className="lg:hidden pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#061A33]/90 via-[#061A33]/80 to-[#061A33]/75 backdrop-blur-[3px]"
+        className="lg:hidden pointer-events-none absolute inset-0 z-10 bg-black/60 backdrop-blur-[3px]"
       />
 
       {/* Desktop Left-Side Directional Blur (fades smoothly to 0% blur on the right) */}
@@ -184,20 +158,20 @@ export default function HeroSection({
         }}
       />
 
-      {/* Desktop Left-to-Right Dark Scrim (rich dark left -> crystal clear right) */}
+      {/* Desktop clean black overlay (richer black behind text on left, sleek black tint across right) */}
       <div
         aria-hidden="true"
         className="hidden lg:block pointer-events-none absolute inset-0 z-10"
         style={{
           background:
-            'linear-gradient(to right, rgba(6, 26, 51, 0.94) 0%, rgba(6, 26, 51, 0.85) 35%, rgba(6, 26, 51, 0.42) 50%, rgba(6, 26, 51, 0.06) 66%, rgba(6, 26, 51, 0.0) 100%)',
+            'linear-gradient(to right, rgba(0, 0, 0, 0.80) 0%, rgba(0, 0, 0, 0.65) 42%, rgba(0, 0, 0, 0.48) 72%, rgba(0, 0, 0, 0.40) 100%)',
         }}
       />
 
-      {/* Subtle Top Gradient so floating navbar sits cleanly */}
+      {/* Subtle Top Black Gradient so floating navbar sits cleanly */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#061A33]/55 to-transparent z-10"
+        className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/50 to-transparent z-10"
       />
 
       {/* Subtle Translucent Square Grid Lines Overlay (Reference Style) */}
@@ -282,38 +256,6 @@ export default function HeroSection({
             ))}
           </div>
 
-          {/* Floating White Count-Up Stats Bar */}
-          <div className="bg-white rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.3)] px-3 sm:px-5 py-3 grid grid-cols-3 divide-x divide-slate-200 max-w-lg">
-            <div className="pr-2 sm:pr-4">
-              <p className="text-xl sm:text-2xl font-extrabold text-[#0A3663] tabular-nums leading-none">
-                {passRate}%
-              </p>
-              <p className="text-[10px] sm:text-[11px] text-slate-500 font-semibold mt-1 leading-tight">
-                First-Attempt Pass Rate
-              </p>
-            </div>
-
-            <div className="px-2 sm:px-4">
-              <p className="text-xl sm:text-2xl font-extrabold text-[#0070A8] tabular-nums leading-none">
-                {studentsCount}+
-              </p>
-              <p className="text-[10px] sm:text-[11px] text-slate-600 font-semibold mt-1 leading-tight">
-                Students Guided Abroad
-              </p>
-            </div>
-
-            <div className="pl-2 sm:pl-4">
-              <div className="flex items-center gap-1">
-                <p className="text-xl sm:text-2xl font-extrabold text-[#0A3663] tabular-nums leading-none">
-                  {ratingVal.toFixed(1)}
-                </p>
-                <Star className="w-4 h-4 sm:w-5 sm:h-5 fill-amber-400 text-amber-400 shrink-0" />
-              </div>
-              <p className="text-[10px] sm:text-[11px] text-slate-500 font-semibold mt-1 leading-tight">
-                Verified Student Rating
-              </p>
-            </div>
-          </div>
         </div>
       </div>
     </section>

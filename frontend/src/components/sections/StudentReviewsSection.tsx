@@ -140,6 +140,7 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
   useEffect(() => {
     if (!isAutoScrolling) return;
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const interval = setInterval(() => {
       if (!scrollContainerRef.current) return;
       const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
@@ -217,6 +218,7 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
       className="py-10 md:py-16 bg-white border-t border-slate-100 relative overflow-hidden"
       id="reviews"
       onMouseEnter={() => setIsAutoScrolling(false)}
+          onFocusCapture={() => setIsAutoScrolling(false)}
       onMouseLeave={() => setIsAutoScrolling(true)}
     >
       <div className="site-container">
@@ -251,7 +253,7 @@ export default function StudentReviewsSection({ initialStories }: StudentReviews
               className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-[#0A3663] border border-slate-200 px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors"
             >
               <ExternalLink className="w-4 h-4 text-[#0098DA]" />
-              <span>Google Review</span>
+              <span>Find us on Google Maps</span>
             </a>
           </div>
         </div>

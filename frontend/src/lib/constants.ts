@@ -1,10 +1,41 @@
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://rk-academy-website-lime.vercel.app';
+
 export const R2_PUBLIC_BASE = 'https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev';
+
+const legacyMedia = new Map([
+  ['course-ielts-ukvi.jpg', 'course-ielts-ukvi-branded.webp'],
+  ['course-pte-academic.jpg', 'course-pte-academic-branded.webp'],
+  ['course-diploma-english.jpg', 'course-basic-diploma-english-branded.webp'],
+  ['course-diploma-it.jpg', 'course-diploma-in-it-branded.webp'],
+  ['course-diploma-sinhala.jpg', 'course-diploma-in-sinhala-branded.webp'],
+  ['course-french-delf.jpg', 'course-french-delf-branded.webp'],
+  ['course-dutch-deutsch.jpg', 'course-dutch-deutsch-branded.webp'],
+  ['blog-ielts-academic-vs-general.jpg', 'course-ielts-ukvi-branded.webp'],
+  ['blog-uk-student-visa.jpg', 'course-ielts-ukvi-branded.webp'],
+  ['blog-writing-task2-template.jpg', 'course-ielts-ukvi-branded.webp'],
+  ['blog-spoken-english-confidence.jpg', 'course-basic-diploma-english-branded.webp'],
+  ['campus-hero-classroom.jpg', 'campus-kilinochchi-workshop.jpg'],
+  ['student-nimalan-avatar.jpg', 'rk-logo.png'],
+  ['student-tharani-canada.jpg', 'rk-logo.png'],
+  ['student-ketheeswaran-avatar.jpg', 'rk-logo.png'],
+  ['student-dilakshan-avatar.jpg', 'rk-logo.png'],
+  ['student-vaishnavi-avatar.jpg', 'rk-logo.png'],
+  ['student-pratheepan-australia.jpg', 'rk-logo.png'],
+  ['student-default-avatar.jpg', 'rk-logo.png'],
+]);
+
+export function resolveAcademyImage(url: string): string {
+  const prefix = `${R2_PUBLIC_BASE}/uploads/`;
+  if (!url.startsWith(prefix)) return url;
+  const replacement = legacyMedia.get(url.slice(prefix.length));
+  return replacement ? prefix + replacement : url;
+}
 
 export const R2_MEDIA = {
   brand: {
     logo: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
     watermark: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
-    heroClassroom: `${R2_PUBLIC_BASE}/uploads/campus-hero-classroom.jpg`,
+    heroClassroom: `${R2_PUBLIC_BASE}/uploads/campus-kilinochchi-workshop.jpg`,
     campusWorkshop: `${R2_PUBLIC_BASE}/uploads/campus-kilinochchi-workshop.jpg`,
   },
   trainers: {
@@ -15,41 +46,41 @@ export const R2_MEDIA = {
     paskaran: `${R2_PUBLIC_BASE}/uploads/paskaran-ezhilsanth.jpg`,
   },
   courses: {
-    ieltsUkvi: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi.jpg`,
-    pteAcademic: `${R2_PUBLIC_BASE}/uploads/course-pte-academic.jpg`,
-    diplomaEnglish: `${R2_PUBLIC_BASE}/uploads/course-diploma-english.jpg`,
-    diplomaIt: `${R2_PUBLIC_BASE}/uploads/course-diploma-it.jpg`,
-    diplomaSinhala: `${R2_PUBLIC_BASE}/uploads/course-diploma-sinhala.jpg`,
-    frenchDelf: `${R2_PUBLIC_BASE}/uploads/course-french-delf.jpg`,
-    dutchDeutsch: `${R2_PUBLIC_BASE}/uploads/course-dutch-deutsch.jpg`,
+    ieltsUkvi: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi-branded.webp`,
+    pteAcademic: `${R2_PUBLIC_BASE}/uploads/course-pte-academic-branded.webp`,
+    diplomaEnglish: `${R2_PUBLIC_BASE}/uploads/course-basic-diploma-english-branded.webp`,
+    diplomaIt: `${R2_PUBLIC_BASE}/uploads/course-diploma-in-it-branded.webp`,
+    diplomaSinhala: `${R2_PUBLIC_BASE}/uploads/course-diploma-in-sinhala-branded.webp`,
+    frenchDelf: `${R2_PUBLIC_BASE}/uploads/course-french-delf-branded.webp`,
+    dutchDeutsch: `${R2_PUBLIC_BASE}/uploads/course-dutch-deutsch-branded.webp`,
   },
   blogs: {
-    pteVsIelts: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi.jpg`,
-    academicVsGeneral: `${R2_PUBLIC_BASE}/uploads/blog-ielts-academic-vs-general.jpg`,
-    britishCouncilVsIdp: `${R2_PUBLIC_BASE}/uploads/campus-hero-classroom.jpg`,
-    ukStudentVisa: `${R2_PUBLIC_BASE}/uploads/blog-uk-student-visa.jpg`,
-    canadaClb9: `${R2_PUBLIC_BASE}/uploads/student-tharani-canada.jpg`,
-    australiaMigration: `${R2_PUBLIC_BASE}/uploads/student-pratheepan-australia.jpg`,
-    jaffnaKilinochchi: `${R2_PUBLIC_BASE}/uploads/course-diploma-english.jpg`,
-    writingTask2: `${R2_PUBLIC_BASE}/uploads/blog-writing-task2-template.jpg`,
-    pteDictation: `${R2_PUBLIC_BASE}/uploads/course-pte-academic.jpg`,
-    spokenConfidence: `${R2_PUBLIC_BASE}/uploads/blog-spoken-english-confidence.jpg`,
+    pteVsIelts: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi-branded.webp`,
+    academicVsGeneral: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi-branded.webp`,
+    britishCouncilVsIdp: `${R2_PUBLIC_BASE}/uploads/campus-kilinochchi-workshop.jpg`,
+    ukStudentVisa: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi-branded.webp`,
+    canadaClb9: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    australiaMigration: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    jaffnaKilinochchi: `${R2_PUBLIC_BASE}/uploads/course-basic-diploma-english-branded.webp`,
+    writingTask2: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi-branded.webp`,
+    pteDictation: `${R2_PUBLIC_BASE}/uploads/course-pte-academic-branded.webp`,
+    spokenConfidence: `${R2_PUBLIC_BASE}/uploads/course-basic-diploma-english-branded.webp`,
   },
   students: {
-    nimalanAvatar: `${R2_PUBLIC_BASE}/uploads/student-nimalan-avatar.jpg`,
-    tharaniAvatar: `${R2_PUBLIC_BASE}/uploads/student-tharani-canada.jpg`,
-    ketheeswaranAvatar: `${R2_PUBLIC_BASE}/uploads/student-ketheeswaran-avatar.jpg`,
-    dilakshanAvatar: `${R2_PUBLIC_BASE}/uploads/student-dilakshan-avatar.jpg`,
-    vaishnaviAvatar: `${R2_PUBLIC_BASE}/uploads/student-vaishnavi-avatar.jpg`,
-    pratheepanAvatar: `${R2_PUBLIC_BASE}/uploads/student-pratheepan-australia.jpg`,
-    defaultAvatar: `${R2_PUBLIC_BASE}/uploads/student-default-avatar.jpg`,
+    nimalanAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    tharaniAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    ketheeswaranAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    dilakshanAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    vaishnaviAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    pratheepanAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
+    defaultAvatar: `${R2_PUBLIC_BASE}/uploads/rk-logo.png`,
     scorecardTrf1: `${R2_PUBLIC_BASE}/uploads/scorecard-sample-trf-1.jpg`,
     scorecardTrf2: `${R2_PUBLIC_BASE}/uploads/scorecard-sample-trf-2.jpg`,
-    scorecardTrf3: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi.jpg`,
+    scorecardTrf3: `${R2_PUBLIC_BASE}/uploads/course-ielts-ukvi-branded.webp`,
     scorecardTrf4: `${R2_PUBLIC_BASE}/uploads/scorecard-sample-trf-4.jpg`,
     eventWorkshop: `${R2_PUBLIC_BASE}/uploads/campus-kilinochchi-workshop.jpg`,
-    eventCeremony: `${R2_PUBLIC_BASE}/uploads/campus-hero-classroom.jpg`,
-    eventMockExam: `${R2_PUBLIC_BASE}/uploads/course-pte-academic.jpg`,
+    eventCeremony: `${R2_PUBLIC_BASE}/uploads/campus-kilinochchi-workshop.jpg`,
+    eventMockExam: `${R2_PUBLIC_BASE}/uploads/course-pte-academic-branded.webp`,
     eventShowcase: `${R2_PUBLIC_BASE}/uploads/event-public-speaking-showcase.jpg`,
   },
 } as const;

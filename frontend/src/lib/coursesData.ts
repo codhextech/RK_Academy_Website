@@ -159,9 +159,9 @@ export const ACADEMY_COURSES: CourseDetail[] = [
   {
     id: 'c-pte-academic',
     slug: 'pte-academic',
-    title: 'PTE Exam Preparation (Academic, General & Core)',
-    shortTitle: 'PTE (Academic, General & Core)',
-    tag: 'Computer-Based Exam (PTE Academic, General & Core)',
+    title: 'PTE Exam Preparation (PTE Academic, PTE Core & PTE General)',
+    shortTitle: 'PTE Academic, Core & General',
+    tag: 'PTE Academic, PTE Core & PTE General',
     category: 'English & Exams',
     image: R2_MEDIA.courses.pteAcademic,
     badgeBg: 'bg-sky-50 text-[#0A3663] border border-sky-200',

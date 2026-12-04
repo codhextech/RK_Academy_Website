@@ -2,6 +2,7 @@ import React from 'react';
 import { ACADEMY_INFO } from '@/lib/constants';
 
 export const metadata = {
+  alternates: { canonical: '/terms' },
   title: 'Terms of Enrollment | RK International Language Academy',
 };
 

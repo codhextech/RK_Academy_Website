@@ -15,7 +15,7 @@ import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import CourseCurriculumSection from '@/components/common/CourseCurriculumSection';
 import { getCourseBySlug } from '@/lib/coursesData';
 import { getAcademySettings, getLiveCourseBySlug, syncFromMongoDBIfNeeded } from '@/lib/server/store';
-import { ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
+import { SITE_URL, ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,12 +28,13 @@ export async function generateMetadata(): Promise<Metadata> {
     'Complete IELTS & UKVI coaching in Kilinochchi and online. Modules for Academic, General Training, and IELTS Life Skills (A1/B1) with British Council registration support.';
 
   return {
+    alternates: { canonical: '/ielts-courses/academic' },
     title,
     description,
     openGraph: {
       title,
       description,
-      url: 'https://rkacademy.lk/ielts-courses/academic',
+      url: `${SITE_URL}/ielts-courses/academic`,
       siteName: 'RK International Language Academy',
       images: [
         {
@@ -222,6 +223,7 @@ export default async function AcademicCoursePage() {
                     src={courseData?.image || R2_MEDIA.courses.ieltsUkvi}
                     alt={courseData?.title || 'IELTS & UKVI Academic & General Training at RK Academy'}
                     fill
+                    sizes="(min-width: 1024px) 33vw, 100vw"
                     priority
                     className="object-cover"
                   />
@@ -232,6 +234,8 @@ export default async function AcademicCoursePage() {
                 </div>
 
                 <div className="p-3.5 sm:p-4 space-y-2.5">
+                  {courseData?.image?.endsWith('-branded.webp') && <p className="text-xs text-slate-500">AI-generated course illustration</p>}
+                  <p className="text-xs text-slate-600">Ask admissions about entry level, the next intake, and current fees.</p>
                   <div className="flex items-center justify-between text-xs text-slate-600">
                     <span>Admissions:</span>
                     <span className="font-bold text-[#0A3663] bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
@@ -244,7 +248,7 @@ export default async function AcademicCoursePage() {
                     className="w-full inline-flex items-center justify-center gap-2 bg-[#0A3663] hover:bg-[#124C85] text-white py-3 rounded-xl font-bold text-sm transition-all shadow-md"
                   >
                     <GraduationCap className="w-4 h-4 text-[#0098DA]" />
-                    <span>Enroll in This Course</span>
+                    <span>Apply</span>
                   </Link>
 
                   <a
@@ -254,7 +258,7 @@ export default async function AcademicCoursePage() {
                     className="w-full inline-flex items-center justify-center gap-2 bg-transparent hover:bg-[#25D366] text-[#0A3663] hover:text-white border-2 border-[#25D366] py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 group"
                   >
                     <WhatsAppIcon className="w-4 h-4 text-[#25D366] group-hover:text-white transition-colors" />
-                    <span>WhatsApp Admissions</span>
+                    <span>Ask on WhatsApp</span>
                   </a>
                 </div>
               </div>
@@ -308,6 +312,7 @@ export default async function AcademicCoursePage() {
               </div>
 
               {/* Preparation for IELTS Life Skills (A1/B1) */}
+              <div id="ielts-life-skills" className="scroll-mt-28" />
               <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
                 <div>
                   <span className="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full uppercase tracking-wider border border-amber-200">
@@ -412,7 +417,7 @@ export default async function AcademicCoursePage() {
                     rel="noopener noreferrer"
                     className="w-full text-center bg-[#25D366] hover:bg-[#1EBE5D] text-white py-3 px-4 rounded-xl font-bold text-sm block transition-colors shadow-xs"
                   >
-                    Inquire via WhatsApp
+                    Ask on WhatsApp
                   </a>
                 </div>
               </div>

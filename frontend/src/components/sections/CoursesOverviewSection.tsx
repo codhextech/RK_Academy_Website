@@ -124,6 +124,7 @@ export default function CoursesOverviewSection({
       return;
     }
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     timerRef.current = setInterval(() => {
       if (!scrollContainerRef.current) return;
       const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
@@ -173,6 +174,7 @@ export default function CoursesOverviewSection({
         <div
           className="relative group/slider"
           onMouseEnter={() => setIsPaused(true)}
+          onFocusCapture={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
           onTouchStart={() => setIsPaused(true)}
           onTouchEnd={() => setIsPaused(false)}
@@ -211,6 +213,7 @@ export default function CoursesOverviewSection({
                   src={course.image}
                   alt={course.title}
                   fill
+                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 90vw"
                   className="object-cover group-hover:scale-105 transition-transform duration-500"
                   onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
                     e.currentTarget.style.display = 'none';
@@ -254,14 +257,14 @@ export default function CoursesOverviewSection({
                   </div>
                 </div>
 
-                {/* Bottom Action Buttons: View Syllabus + WhatsApp Inquiry */}
+                {/* Bottom Action Buttons: View Course & Syllabus + WhatsApp Inquiry */}
                 <div className="pt-3.5 mt-3.5 border-t border-slate-100 flex items-center gap-2">
                   <Link
                     href={course.linkHref}
-                    aria-label={`View Syllabus for ${course.title}`}
+                    aria-label={`View Course & Syllabus for ${course.title}`}
                     className="flex-1 text-center py-2.5 px-3 rounded-xl font-bold text-xs border-2 border-[#0A3663] text-[#0A3663] hover:bg-slate-50 transition-colors truncate"
                   >
-                    View Syllabus
+                    View Course & Syllabus
                   </Link>
                   <a
                     href={`https://wa.me/${ACADEMY_INFO.whatsappNumber}?text=${encodeURIComponent(`Hi RK International Language Academy, I would like to inquire about the ${course.title} course (fees, schedule & syllabus).`)}`}

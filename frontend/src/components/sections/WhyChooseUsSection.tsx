@@ -21,7 +21,6 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
-import MarqueeTicker from '@/components/common/MarqueeTicker';
 import { ACADEMY_INFO } from '@/lib/constants';
 
 export default function WhyChooseUsSection() {
@@ -102,8 +101,8 @@ export default function WhyChooseUsSection() {
       icon: Mic,
     },
     {
-      title: 'Recognized Certification',
-      desc: 'Receive an official accredited Diploma from RK International Academy that validates your qualification to employers.',
+      title: 'Course Completion',
+      desc: 'Ask admissions about the diploma certificate and completion requirements.',
       icon: BadgeCheck,
     },
   ];
@@ -193,7 +192,6 @@ export default function WhyChooseUsSection() {
 
       {/* Moving Announcement Ticker Between Part 1 & Part 2 */}
       <div className="my-8 md:my-12">
-        <MarqueeTicker className="py-0" />
       </div>
 
       {/* PART 2: Why English & Spoken Fluency? */}

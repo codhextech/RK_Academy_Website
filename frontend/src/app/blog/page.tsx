@@ -12,6 +12,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
+  alternates: { canonical: '/blog' },
   title: 'IELTS, PTE & Migration Guides | RK International Academy',
   description:
     'Read expert guides on IELTS Academic vs General Training, PTE Academic strategies, UKVI visa requirements, and English fluency from RK International Language Academy.',

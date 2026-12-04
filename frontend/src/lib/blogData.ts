@@ -62,7 +62,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: 'Which Test is Better for Australia, UK, and Canada?',
         paragraphs: [
-          'For Australian Study and Skilled Migration: PTE Academic is widely considered the superior choice. The Australian Department of Home Affairs awards full immigration points for PTE scores (65+ for 10 points, 79+ for 20 points), and many candidates find it easier to achieve 79+ using structured templates in PTE than getting Band 8.0 in IELTS Writing.',
+          'For Australian study and skilled migration, check the current English requirements for your institution and visa subclass before choosing between IELTS and PTE Academic.',
           'For UK University Study: Both IELTS Academic (or UKVI) and PTE Academic are accepted by over 99% of UK universities. If you need a visa where UKVI security is mandatory, verify whether the institution requests standard IELTS or UKVI.',
           'For Canada Immigration (Express Entry): IELTS General Training (targeting CLB 9) remains the gold standard, although PTE Core is now also recognized for Canadian permanent residency.',
         ],

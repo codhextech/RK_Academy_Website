@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, MapPin, Laptop, ShieldCheck } from 'lucide-react';
 import { ACADEMY_INFO } from '@/lib/constants';
 
 export const metadata = {
+  alternates: { canonical: '/ielts-courses/general-training' },
   title: 'IELTS General Training Course in Kilinochchi | RK International',
   description:
     'Target Band 7.5+ for Canada Express Entry, Australia PR, and UK Work Visas with RK International Academy in Kilinochchi and Live Online.',
@@ -88,7 +89,7 @@ export default function GeneralTrainingCoursePage() {
 
                 <div className="space-y-3">
                   <Link
-                    href="/register"
+                    href="/register?course=ielts-ukvi"
                     className="w-full text-center bg-[#0A3663] hover:bg-[#124C85] text-white py-3.5 px-4 rounded-xl font-bold text-sm block shadow-md transition-colors"
                   >
                     Enroll in General Batch
@@ -99,7 +100,7 @@ export default function GeneralTrainingCoursePage() {
                     rel="noopener noreferrer"
                     className="w-full text-center bg-[#25D366] hover:bg-[#1EBE5D] text-white py-3 px-4 rounded-xl font-bold text-sm block transition-colors"
                   >
-                    Inquire on WhatsApp
+                    Ask on WhatsApp
                   </a>
                 </div>
               </div>

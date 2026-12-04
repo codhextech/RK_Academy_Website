@@ -2,6 +2,7 @@ import React from 'react';
 import { ACADEMY_INFO } from '@/lib/constants';
 
 export const metadata = {
+  alternates: { canonical: '/privacy' },
   title: 'Privacy Policy | RK International Language Academy',
 };
 

@@ -17,6 +17,7 @@ import { getAcademySettings, syncFromMongoDBIfNeeded } from '@/lib/server/store'
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
+  alternates: { canonical: '/about' },
   title: 'About Us | Vision, Mission & Facilities | RK International Language Academy',
   description:
     'Discover the vision, mission, and strategic commitments of RK International Language Academy Kilinochchi. Empowering confident communicators and global achievers.',

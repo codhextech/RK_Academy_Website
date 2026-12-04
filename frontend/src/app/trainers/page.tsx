@@ -9,6 +9,7 @@ import { getAllTrainers, syncFromMongoDBIfNeeded } from '@/lib/server/store';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
+  alternates: { canonical: '/trainers' },
   title: 'Our Faculty & Staff | RK International Language Academy Kilinochchi',
   description:
     'Meet our dedicated faculty lecturers and administrative team at RK International Language Academy: Nepethika Nesakumaran, Senior Lecturer, Kamshaliny Raju (BSc Peradeniya), and Paskaran Ezhilsanth.',

@@ -44,7 +44,7 @@ export default function OnlineClassesBanner() {
                 className="w-full text-center bg-[#006699] hover:bg-[#005580] text-white py-3.5 px-6 rounded-xl font-bold text-sm transition-all shadow-lg shadow-sky-900/30 flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 <Laptop className="w-4 h-4" />
-                <span>Explore Online Timetable</span>
+                <span>Explore Online Classes</span>
               </Link>
 
               <a

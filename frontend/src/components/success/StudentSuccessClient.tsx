@@ -394,24 +394,19 @@ export default function StudentSuccessClient({
 
                       {/* Student Details */}
                       <div className="p-5 space-y-3">
-                        <div className="flex items-start gap-3">
-                          <div className="relative w-11 h-11 rounded-full overflow-hidden border-2 border-sky-200 shrink-0">
-                            <Image src={item.avatar} alt={item.studentName} fill className="object-cover" />
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="font-extrabold text-[#0A3663] text-base leading-tight">
+                              {item.studentName}
+                            </h3>
+                            {item.verified && (
+                              <span title="Verified Result">
+                                <CheckCircle2 className="w-4 h-4 text-[#0098DA] shrink-0" />
+                              </span>
+                            )}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <h3 className="font-extrabold text-[#0A3663] text-base leading-tight">
-                                {item.studentName}
-                              </h3>
-                              {item.verified && (
-                                <span title="Verified Result">
-                                  <CheckCircle2 className="w-4 h-4 text-[#0098DA] shrink-0" />
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs font-semibold text-[#0098DA]">{item.examType}</p>
-                            <p className="text-[11px] text-slate-500 truncate">{item.destination}</p>
-                          </div>
+                          <p className="text-xs font-semibold text-[#0098DA]">{item.examType}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{item.destination}</p>
                         </div>
 
                         {/* Sub-Scores Pill */}

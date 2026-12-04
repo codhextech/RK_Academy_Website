@@ -29,11 +29,19 @@ import {
   PrintableRegistrationData,
 } from '@/lib/registrationPdf';
 
+function registrationCategory(course: (typeof ACADEMY_COURSES)[number]): string {
+  if (course.slug === 'diploma-in-sinhala') return 'Sinhala';
+  if (course.slug === 'french-delf') return 'French';
+  if (course.category === 'Information Technology') return course.category;
+  return course.category === 'Foreign Languages' ? 'Other' : 'English';
+}
+
 function RegisterFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submissionError, setSubmissionError] = useState('');
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [sameAsMobile, setSameAsMobile] = useState(true);
   const preselectedCourse = searchParams.get('course') || 'ielts-ukvi';
@@ -78,14 +86,9 @@ function RegisterFormContent() {
         (c) => c.slug === preselectedCourse || c.id === preselectedCourse
       );
       if (match) {
-        let cat = 'English';
-        if (match.category === 'Information Technology') cat = 'Information Technology';
-        else if (match.slug.includes('sinhala')) cat = 'Sinhala';
-        else if (match.slug.includes('french')) cat = 'French';
-
         setFormData((prev) => ({
           ...prev,
-          courseCategory: cat,
+          courseCategory: registrationCategory(match),
           coursePreference: match.title,
           duration: match.duration || '8 Weeks (60+ Hours)',
           totalFee: match.feeLKR ? `${match.feeLKR.toLocaleString()} LKR` : 'Contact Admissions',
@@ -104,34 +107,13 @@ function RegisterFormContent() {
   };
 
   const handleCategoryChange = (category: string) => {
-    let defaultCourse = 'IELTS & UKVI (Academic & General Training)';
-    let duration = '8 Weeks (60+ Hours)';
-    let fee = '45,000 LKR';
-
-    if (category === 'Sinhala') {
-      defaultCourse = 'Diploma in Sinhala Language (සිංහල පාඨමාலாவ)';
-      duration = '3 Months (36+ Hours)';
-      fee = '25,000 LKR';
-    } else if (category === 'Information Technology') {
-      defaultCourse = 'Diploma in Information Technology (IT) & Software Skills';
-      duration = '6 Months (Diploma)';
-      fee = '55,000 LKR';
-    } else if (category === 'French') {
-      defaultCourse = 'French Language & DELF A1/A2 Certification';
-      duration = '12 Weeks (48+ Hours)';
-      fee = '38,000 LKR';
-    } else if (category === 'Other') {
-      defaultCourse = 'Special Customized Language Program';
-      duration = 'Flexible';
-      fee = 'Contact Admissions';
-    }
-
+    const course = ACADEMY_COURSES.find((item) => registrationCategory(item) === category);
     setFormData((prev) => ({
       ...prev,
       courseCategory: category,
-      coursePreference: defaultCourse,
-      duration,
-      totalFee: fee,
+      coursePreference: course?.title || 'Custom Language Coaching',
+      duration: course?.duration || 'Contact Admissions',
+      totalFee: course?.feeLKR ? course.feeLKR.toLocaleString() + ' LKR' : 'Contact Admissions',
     }));
   };
 
@@ -140,21 +122,22 @@ function RegisterFormContent() {
     setFormData((prev) => ({
       ...prev,
       coursePreference: courseTitle,
-      duration: course?.duration || prev.duration,
-      totalFee: course?.feeLKR ? `${course.feeLKR.toLocaleString()} LKR` : prev.totalFee,
+      duration: course?.duration || 'Contact Admissions',
+      totalFee: course?.feeLKR ? `${course.feeLKR.toLocaleString()} LKR` : 'Contact Admissions',
     }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmissionError('');
 
     if (!formData.termsAccepted) {
-      alert('Please check and accept the Terms and Conditions in Section 11 to proceed.');
+      setSubmissionError('Please check and accept the Terms and Conditions in Section 11 to proceed.');
       return;
     }
 
     if (!formData.signature.trim()) {
-      alert('Please enter your full name as Digital Signature in Section 11.');
+      setSubmissionError('Please enter your full name as Digital Signature in Section 11.');
       return;
     }
 
@@ -175,13 +158,14 @@ function RegisterFormContent() {
 
       const data = await res.json();
       if (res.ok && data.success) {
+        setRegNo(data.data?.regNo || submissionPayload.regNo);
         setSubmitted(true);
       } else {
-        alert(data.error || 'Registration failed. Please try again or contact our hotline.');
+        setSubmissionError(data.error || 'Registration failed. Please try again or contact our hotline.');
       }
     } catch (err) {
       console.error(err);
-      alert('Network error. Please call our admissions desk at 074 0224 355.');
+      setSubmissionError('Network error. Please call our admissions desk at 074 0224 355.');
     } finally {
       setLoading(false);
     }
@@ -419,7 +403,7 @@ function RegisterFormContent() {
           </div>
 
           {/* MAIN FORM */}
-          <form onSubmit={handleSubmit} className="p-6 sm:p-10 space-y-8">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-10 space-y-8">
 
             {/* SECTION 01: Student Information */}
             <section className="space-y-4">
@@ -433,7 +417,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     First Name <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="First name"
                     type="text"
                     required
                     placeholder="e.g. John"
@@ -447,7 +431,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Last Name <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Last name"
                     type="text"
                     required
                     placeholder="e.g. David / Selvarajah"
@@ -463,7 +447,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Date of Birth <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Date of birth"
                     type="date"
                     required
                     value={formData.dob}
@@ -473,10 +457,10 @@ function RegisterFormContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="registration-1" className="block text-xs font-bold text-slate-700 mb-1">
                     Registration. No (Official Serial)
                   </label>
-                  <input
+                  <input id="registration-1"
                     type="text"
                     readOnly
                     value={regNo || 'RK-2026-XXXX'}
@@ -498,7 +482,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Street Address <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Street address"
                     type="text"
                     required
                     placeholder="e.g. No. 45, Main Street, Paranthan"
@@ -512,7 +496,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     City <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="City"
                     type="text"
                     required
                     placeholder="e.g. Kilinochchi / Jaffna / Vavuniya"
@@ -526,7 +510,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     State / Province <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Province"
                     type="text"
                     required
                     placeholder="e.g. Northern Province"
@@ -537,10 +521,10 @@ function RegisterFormContent() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="registration-2" className="block text-xs font-bold text-slate-700 mb-1">
                     Zip Code / Postal Code
                   </label>
-                  <input
+                  <input id="registration-2"
                     type="text"
                     placeholder="e.g. 44000"
                     value={formData.zipCode}
@@ -563,7 +547,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Email <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Email"
                     type="email"
                     required
                     placeholder="e.g. student@gmail.com"
@@ -577,7 +561,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Mobile <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Mobile number"
                     type="tel"
                     required
                     placeholder="e.g. 077 123 4567 / 074 022 4355"
@@ -607,7 +591,7 @@ function RegisterFormContent() {
                       <span>Same as Mobile</span>
                     </label>
                   </div>
-                  <input
+                  <input aria-label="WhatsApp number"
                     type="tel"
                     placeholder="e.g. 077 123 4567"
                     value={formData.whatsapp}
@@ -705,33 +689,19 @@ function RegisterFormContent() {
 
               {/* Specific Course Selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="registration-3" className="block text-xs font-bold text-slate-700 mb-1">
                   Specific Course / Program *
                 </label>
-                <select
+                <select id="registration-3"
                   value={formData.coursePreference}
                   onChange={(e) => handleCourseSelect(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:ring-2 focus:ring-[#0098DA] bg-white font-medium"
                 >
-                  {formData.courseCategory === 'English' && (
-                    <>
-                      <option value="IELTS & UKVI (Academic & General Training)">IELTS & UKVI (Academic & General Training) - Band 7.5+ Target</option>
-                      <option value="Diploma in English & Spoken Fluency">Diploma in English & Spoken Fluency (Grammar & Pronunciation)</option>
-                      <option value="PTE Academic Fast-Track">PTE Academic Fast-Track (Computerized Lab Mock Practice)</option>
-                      <option value="Pearson Language Certifications">Pearson Language Certifications (A1, A2, B1, B2)</option>
-                    </>
-                  )}
-                  {formData.courseCategory === 'Sinhala' && (
-                    <option value="Diploma in Sinhala Language (සිංஹல පාඨමාලාව)">Diploma in Sinhala Language (සිංஹல පාඨමාලාව - Government & Corporate)</option>
-                  )}
-                  {formData.courseCategory === 'Information Technology' && (
-                    <option value="Diploma in Information Technology (IT) & Software Skills">Diploma in Information Technology (IT) & Software Skills</option>
-                  )}
-                  {formData.courseCategory === 'French' && (
-                    <option value="French Language & DELF A1/A2 Certification">French Language & DELF A1/A2 Certification (Immigration & TEF)</option>
-                  )}
+                  {ACADEMY_COURSES.filter((course) => registrationCategory(course) === formData.courseCategory).map((course) => (
+                    <option key={course.slug} value={course.title}>{course.title}</option>
+                  ))}
                   {formData.courseCategory === 'Other' && (
-                    <option value="Custom Language Coaching">Custom One-on-One Language Coaching</option>
+                    <option value="Custom Language Coaching">Custom Language Coaching</option>
                   )}
                 </select>
               </div>
@@ -745,10 +715,10 @@ function RegisterFormContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="registration-4" className="block text-xs font-bold text-slate-700 mb-1">
                   Student Background / Target Exam Score / Goals:
                 </label>
-                <textarea
+                <textarea id="registration-4"
                   rows={3}
                   placeholder="Enter previous qualifications (A/L, Degree), current English level, target IELTS band (e.g. 7.0 or 7.5+), and intended country (UK, Canada, Australia, etc.)..."
                   value={formData.details}
@@ -812,6 +782,7 @@ function RegisterFormContent() {
 
                 <div>
                   <input
+                    aria-label="Course duration"
                     type="text"
                     value={formData.duration}
                     onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
@@ -834,6 +805,7 @@ function RegisterFormContent() {
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-bold text-slate-600">Total:</span>
                   <input
+                    aria-label="Total course fee"
                     type="text"
                     value={formData.totalFee}
                     onChange={(e) => setFormData({ ...formData, totalFee: e.target.value })}
@@ -958,7 +930,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Date signed"
                     type="date"
                     required
                     value={formData.signatureDate}
@@ -971,7 +943,7 @@ function RegisterFormContent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Signature of student / Guardian (Type Full Legal Name) <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Digital signature"
                     type="text"
                     required
                     placeholder="e.g. John David Selvarajah"
@@ -987,11 +959,15 @@ function RegisterFormContent() {
 
             </section>
 
+            {submissionError && (
+              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{submissionError}</p>
+            )}
+
             {/* SUBMIT BUTTON */}
             <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 print:hidden">
               <div className="text-xs text-slate-500 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>Your application is encrypted and securely saved in RK Academy MongoDB.</span>
+                <span>Admissions will use these details to follow up on your application.</span>
               </div>
 
               <div className="flex items-center gap-3 w-full sm:w-auto">

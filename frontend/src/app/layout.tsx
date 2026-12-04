@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import SiteLayoutWrapper from '@/components/layout/SiteLayoutWrapper';
-import { R2_MEDIA } from '@/lib/constants';
+import { SITE_URL, R2_MEDIA } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'IELTS & PTE Classes in Kilinochchi, Sri Lanka | RK International Language Academy',
@@ -21,15 +21,12 @@ export const metadata: Metadata = {
     'Diploma in English Kilinochchi',
   ],
   authors: [{ name: 'RK International Language Academy' }],
-  metadataBase: new URL('https://rkacademy.lk'),
-  alternates: {
-    canonical: '/',
-  },
+  metadataBase: new URL(SITE_URL),
   openGraph: {
     title: 'RK International Language Academy | IELTS, PTE & English Classes Kilinochchi',
     description:
       'The Way of Success. Expert coaching for IELTS Academic, General Training, PTE, and Diploma in English. A-9 Road, Kilinochchi & Live Online.',
-    url: 'https://rkacademy.lk',
+    url: SITE_URL,
     siteName: 'RK International Language Academy',
     locale: 'en_US',
     type: 'website',

@@ -12,6 +12,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
+  alternates: { canonical: '/student-success' },
   title: 'Student Success Stories, IELTS Scorecards & Events | RK International Academy',
   description:
     'Explore verified IELTS & PTE exam results, official scorecards, student testimonials, and campus milestone events at RK International Language Academy Kilinochchi.',

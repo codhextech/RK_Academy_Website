@@ -26,7 +26,7 @@ import {
   getLiveCourseBySlug,
   syncFromMongoDBIfNeeded,
 } from '@/lib/server/store';
-import { ACADEMY_INFO } from '@/lib/constants';
+import { SITE_URL, ACADEMY_INFO } from '@/lib/constants';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -64,12 +64,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       'IELTS and language classes Kilinochchi',
     ],
     alternates: {
-      canonical: `https://rkacademy.lk/ielts-courses/${course.slug}`,
+      canonical: `${SITE_URL}/ielts-courses/${course.slug}`,
     },
     openGraph: {
       title: metaTitle,
       description: metaDescription,
-      url: `https://rkacademy.lk/ielts-courses/${course.slug}`,
+      url: `${SITE_URL}/ielts-courses/${course.slug}`,
       siteName: 'RK International Language Academy',
       images: [
         {
@@ -113,7 +113,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
     provider: {
       '@type': 'EducationalOrganization',
       name: settings.academyName || ACADEMY_INFO.name,
-      sameAs: 'https://rkacademy.lk',
+      sameAs: SITE_URL,
       address: {
         '@type': 'PostalAddress',
         streetAddress: 'A-9 Road, Near Theresamma Kovil',
@@ -215,6 +215,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
                     src={course.image}
                     alt={course.title}
                     fill
+                    sizes="(min-width: 1024px) 33vw, 100vw"
                     priority
                     className="object-cover"
                   />
@@ -225,6 +226,8 @@ export default async function CourseDetailPage({ params }: PageProps) {
                 </div>
 
                 <div className="p-3.5 sm:p-4 space-y-2.5">
+                  {course.image.endsWith('-branded.webp') && <p className="text-xs text-slate-500">AI-generated course illustration</p>}
+                  <p className="text-xs text-slate-600">Ask admissions about entry level, the next intake, and current fees.</p>
                   <div className="flex items-center justify-between text-xs text-slate-600">
                     <span>Admissions:</span>
                     <span className="font-bold text-[#0A3663] bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
@@ -237,7 +240,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
                     className="w-full inline-flex items-center justify-center gap-2 bg-[#0A3663] hover:bg-[#124C85] text-white py-3 rounded-xl font-bold text-sm transition-all shadow-md"
                   >
                     <GraduationCap className="w-4 h-4 text-[#0098DA]" />
-                    <span>Enroll in This Course</span>
+                    <span>Apply</span>
                   </Link>
 
                   <a
@@ -247,7 +250,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
                     className="w-full inline-flex items-center justify-center gap-2 bg-transparent hover:bg-[#25D366] text-[#0A3663] hover:text-white border-2 border-[#25D366] py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all duration-200 group"
                   >
                     <WhatsAppIcon className="w-4 h-4 text-[#25D366] group-hover:text-white transition-colors" />
-                    <span>WhatsApp Admissions</span>
+                    <span>Ask on WhatsApp</span>
                   </a>
                 </div>
               </div>
@@ -421,7 +424,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
                       className="w-full inline-flex items-center justify-center gap-2 bg-transparent hover:bg-[#25D366] text-[#0A3663] hover:text-white border-2 border-[#25D366] py-2.5 rounded-xl font-bold text-xs transition-all duration-200 group"
                     >
                       <WhatsAppIcon className="w-4 h-4 text-[#25D366] group-hover:text-white transition-colors" />
-                      <span>WhatsApp for Fees &amp; Schedule</span>
+                      <span>Ask on WhatsApp</span>
                     </a>
 
                     <a

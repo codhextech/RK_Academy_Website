@@ -25,7 +25,7 @@ export default function ThankYouPage() {
         </h1>
 
         <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-          Thank you for registering with <strong>RK International Language Academy</strong>. Our academic counselor will review your application and reach out to you via WhatsApp or phone within 24 hours.
+          Thank you for registering with <strong>RK International Language Academy</strong>. Our academic counselor will review your application and reach out to you via WhatsApp or phone.
         </p>
 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-left space-y-3">

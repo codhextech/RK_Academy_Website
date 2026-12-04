@@ -1,16 +1,16 @@
 import React from 'react';
-import { ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
+import { SITE_URL, ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
 
 export default function LocalBusinessJsonLd() {
   const schema = {
     '@context': 'https://schema.org',
     '@type': ['EducationalOrganization', 'LocalBusiness'],
-    '@id': 'https://rkacademy.lk/#organization',
+    '@id': `${SITE_URL}/#organization`,
     name: ACADEMY_INFO.name,
     alternateName: ['RK Academy', 'RK International Academy Kilinochchi'],
     description:
       'Premier IELTS Academic, IELTS General Training, and English Language Academy in Kilinochchi, Sri Lanka. British Council & IDP exam preparation.',
-    url: 'https://rkacademy.lk',
+    url: SITE_URL,
     telephone: [ACADEMY_INFO.phone1Formatted, ACADEMY_INFO.phone2Formatted],
     email: ACADEMY_INFO.email,
     logo: R2_MEDIA.brand.logo,

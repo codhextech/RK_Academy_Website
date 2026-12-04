@@ -12,7 +12,7 @@ import {
   INITIAL_ACADEMY_EVENTS,
   INITIAL_STUDENT_STORIES,
 } from '../successData';
-import { R2_MEDIA } from '../constants';
+import { R2_MEDIA, resolveAcademyImage } from '../constants';
 import { connectToDatabase } from './mongodb';
 
 export interface AdminPermissions {
@@ -194,12 +194,12 @@ function getInitialStore(): StoreData {
     curriculumHighlights: c.curriculumHighlights ? [...c.curriculumHighlights] : [],
     modules: c.modules
       ? c.modules.map((m) => ({
-          number: m.number,
-          title: m.title,
-          description: m.description,
-          topics: m.topics ? [...m.topics] : [],
-          durationHours: m.durationHours,
-        }))
+        number: m.number,
+        title: m.title,
+        description: m.description,
+        topics: m.topics ? [...m.topics] : [],
+        durationHours: m.durationHours,
+      }))
       : [],
     active: true,
     updatedAt: new Date().toISOString(),
@@ -391,20 +391,20 @@ export function getStore(): StoreData {
         modes: c.modes,
         targetAudience: c.targetAudience,
         description: c.description,
-    longDescription: c.longDescription || c.description,
-    campus: c.campus || 'A-9 Road, Kilinochchi',
-    admissionsStatus: c.admissionsStatus || 'Now Enrolling',
-    image: c.image,
-    curriculumHighlights: c.curriculumHighlights ? [...c.curriculumHighlights] : [],
-    modules: c.modules
-      ? c.modules.map((m) => ({
-          number: m.number,
-          title: m.title,
-          description: m.description,
-          topics: m.topics ? [...m.topics] : [],
-          durationHours: m.durationHours,
-        }))
-      : [],
+        longDescription: c.longDescription || c.description,
+        campus: c.campus || 'A-9 Road, Kilinochchi',
+        admissionsStatus: c.admissionsStatus || 'Now Enrolling',
+        image: c.image,
+        curriculumHighlights: c.curriculumHighlights ? [...c.curriculumHighlights] : [],
+        modules: c.modules
+          ? c.modules.map((m) => ({
+            number: m.number,
+            title: m.title,
+            description: m.description,
+            topics: m.topics ? [...m.topics] : [],
+            durationHours: m.durationHours,
+          }))
+          : [],
         active: true,
         updatedAt: new Date().toISOString(),
       }));
@@ -490,12 +490,12 @@ export function getStore(): StoreData {
           if (!course.modules || course.modules.length === 0) {
             course.modules = base.modules
               ? base.modules.map((m, idx) => ({
-                  number: m.number || `Module ${idx + 1}`,
-                  title: m.title || '',
-                  description: m.description || '',
-                  topics: m.topics || [],
-                  durationHours: m.durationHours,
-                }))
+                number: m.number || `Module ${idx + 1}`,
+                title: m.title || '',
+                description: m.description || '',
+                topics: m.topics || [],
+                durationHours: m.durationHours,
+              }))
               : [];
             needsSave = true;
           }
@@ -657,9 +657,9 @@ export function saveStore(store: StoreData) {
   lastMongoSyncTime = Date.now();
   const prevWrite = pendingWritePromise || Promise.resolve();
   const writeOp = prevWrite
-    .catch(() => {})
+    .catch(() => { })
     .then(() => syncStoreToMongoDB(store))
-    .catch(() => {})
+    .catch(() => { })
     .finally(() => {
       if (pendingWritePromise === writeOp) {
         pendingWritePromise = null;
@@ -759,12 +759,12 @@ export async function syncFromMongoDBIfNeeded(force = false): Promise<StoreData>
               c.modules && c.modules.length > 0
                 ? c.modules
                 : base?.modules?.map((m, idx) => ({
-                    number: m.number || `Module ${idx + 1}`,
-                    title: m.title || '',
-                    description: m.description || '',
-                    topics: m.topics || [],
-                    durationHours: m.durationHours,
-                  })) || [],
+                  number: m.number || `Module ${idx + 1}`,
+                  title: m.title || '',
+                  description: m.description || '',
+                  topics: m.topics || [],
+                  durationHours: m.durationHours,
+                })) || [],
           };
         });
       }
@@ -1069,7 +1069,7 @@ export function updateAcademySettings(updates: Partial<AcademySettings>): Academ
   const store = getStore();
   const p1 = updates.phone1 || store.settings.phone1 || '074 0224 355';
   const p2 = updates.phone2 || store.settings.phone2 || '076 744 5019';
-  
+
   store.settings = {
     ...store.settings,
     ...updates,
@@ -1162,7 +1162,7 @@ export function deleteEnquiry(id: string): boolean {
 
 // --- COURSES OPERATIONS ---
 export function getAllCourses(): AdminCourse[] {
-  return getStore().courses || [];
+  return (getStore().courses || []).map((course) => course.image ? { ...course, image: resolveAcademyImage(course.image) } : course);
 }
 
 export function getCourseById(id: string): AdminCourse | undefined {
@@ -1202,7 +1202,7 @@ export function getLiveCourseBySlug(slug: string): CourseDetail | undefined {
     shortTitle: stored.shortTitle || base.shortTitle || stored.title || base.title || '',
     tag: stored.tag ?? base.tag ?? '',
     category: (stored.category || base.category || 'English & Exams') as CourseDetail['category'],
-    image: stored.image || base.image || R2_MEDIA.courses.ieltsUkvi,
+    image: resolveAcademyImage(stored.image || base.image || R2_MEDIA.courses.ieltsUkvi),
     badgeBg: base.badgeBg || 'bg-sky-50 text-[#0A3663] border border-sky-200',
     accentColor: base.accentColor || 'border-[#0098DA]',
     popular: base.popular ?? false,
@@ -1334,11 +1334,11 @@ export function deleteTrainer(id: string): boolean {
 
 // --- BLOGS OPERATIONS ---
 export function getAllBlogs(): AdminBlog[] {
-  return getStore().blogs || [];
+  return (getStore().blogs || []).map((blog) => blog.image ? { ...blog, image: resolveAcademyImage(blog.image) } : blog);
 }
 
 export function getBlogBySlug(slug: string): AdminBlog | undefined {
-  return (getStore().blogs || []).find((b) => b.slug === slug);
+  return getAllBlogs().find((b) => b.slug === slug);
 }
 
 export function createBlog(data: Omit<AdminBlog, 'updatedAt'>): AdminBlog {
@@ -1392,7 +1392,7 @@ export function deleteBlog(slug: string): boolean {
 // -------------------------------------------------------------
 export function getExamResults(): ExamResultItem[] {
   const store = getStore();
-  return store.examResults || [];
+  return (store.examResults || []).map((item) => item.avatar ? { ...item, avatar: resolveAcademyImage(item.avatar) } : item);
 }
 
 export function addExamResult(data: Omit<ExamResultItem, 'id'>): ExamResultItem {
@@ -1492,7 +1492,7 @@ export function deleteAcademyEvent(id: string): boolean {
 // -------------------------------------------------------------
 export function getStudentStories(): StudentStoryItem[] {
   const store = getStore();
-  return store.stories || [];
+  return (store.stories || []).map((item) => item.avatar ? { ...item, avatar: resolveAcademyImage(item.avatar) } : item);
 }
 
 export function addStudentStory(data: Omit<StudentStoryItem, 'id'>): StudentStoryItem {
