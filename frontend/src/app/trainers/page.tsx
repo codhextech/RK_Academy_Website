@@ -12,13 +12,25 @@ export const metadata = {
   alternates: { canonical: '/trainers' },
   title: 'Our Faculty & Staff | RK International Language Academy Kilinochchi',
   description:
-    'Meet our dedicated faculty lecturers and administrative team at RK International Language Academy: Nepethika Nesakumaran, Senior Lecturer, Kamshaliny Raju (BSc Peradeniya), and Paskaran Ezhilsanth.',
+    'Meet our dedicated faculty lecturers and language specialists at RK International Language Academy in Kilinochchi.',
 };
 
 export default async function TrainersPage() {
-  await syncFromMongoDBIfNeeded();
-  const liveTrainers = getAllTrainers().filter((t) => t.active !== false);
-  const trainers = liveTrainers.length > 0 ? liveTrainers : ACADEMY_FACULTY_AND_STAFF;
+  await syncFromMongoDBIfNeeded(true);
+  const storedTrainers = getAllTrainers();
+  const trainers =
+    storedTrainers.length > 0
+      ? storedTrainers.filter((t) => t.active !== false)
+      : ACADEMY_FACULTY_AND_STAFF;
+
+  const gridClassName =
+    trainers.length === 1
+      ? 'grid grid-cols-1 max-w-md mx-auto gap-6'
+      : trainers.length === 2
+      ? 'grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-6'
+      : trainers.length === 3
+      ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+      : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6';
 
   return (
     <div className="bg-slate-50 min-h-screen">
@@ -37,8 +49,18 @@ export default async function TrainersPage() {
       {/* 2. Faculty & Staff Profiles Grid */}
       <section className="py-12 md:py-16">
         <div className="site-container">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {trainers.map((member, idx) => (
+          {trainers.length === 0 ? (
+            <div className="max-w-xl mx-auto bg-white rounded-3xl border-2 border-slate-200/90 p-10 text-center shadow-sm space-y-2">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#0A3663]">
+                Faculty Profiles Updating Soon
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Our faculty and trainer directory is currently being updated. Please contact our admissions desk for instructor details.
+              </p>
+            </div>
+          ) : (
+            <div className={gridClassName}>
+              {trainers.map((member, idx) => (
               <div
                 key={member.id}
                 className="bg-white rounded-3xl border-2 border-slate-200/90 hover:border-[#0098DA] overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl transition-all duration-300 group"
@@ -111,7 +133,8 @@ export default async function TrainersPage() {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
 
           {/* Bottom Campus Admissions Assurance Card */}
           <div className="mt-14 bg-gradient-to-br from-[#062343] to-[#0A3663] text-white rounded-3xl p-8 sm:p-10 shadow-xl border border-sky-900/30 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">

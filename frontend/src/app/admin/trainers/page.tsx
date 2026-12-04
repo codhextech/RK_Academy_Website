@@ -53,6 +53,7 @@ export default function AdminTrainersPage() {
   const [formSpecs, setFormSpecs] = useState('');
   const [formActive, setFormActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const fetchTrainers = async () => {
     try {
@@ -184,20 +185,36 @@ export default function AdminTrainersPage() {
   };
 
   const handleToggleActive = async (t: TrainerItem) => {
+    if (togglingId === t.id) return;
+    setTogglingId(t.id);
+    setError(null);
+    const nextActive = !t.active;
+
     try {
       const res = await fetch('/api/admin/trainers', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: t.id, active: !t.active }),
+        body: JSON.stringify({ id: t.id, active: nextActive }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        const updatedActive = data.trainer?.active !== undefined ? Boolean(data.trainer.active) : nextActive;
         setTrainers((prev) =>
-          prev.map((item) => (item.id === t.id ? { ...item, active: !t.active } : item))
+          prev.map((item) => (item.id === t.id ? { ...item, ...(data.trainer || {}), active: updatedActive } : item))
         );
+        setSuccessMsg(
+          updatedActive
+            ? `"${t.name}" is now visible on the public website.`
+            : `"${t.name}" is now hidden from the public website.`
+        );
+      } else {
+        setError(data.error || 'Failed to update visibility.');
       }
     } catch (err) {
       console.error(err);
+      setError('Network connection error while updating visibility.');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -335,7 +352,8 @@ export default function AdminTrainersPage() {
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
                 <button
                   onClick={() => handleToggleActive(t)}
-                  className="inline-flex items-center gap-1 text-xs font-bold cursor-pointer"
+                  disabled={togglingId === t.id}
+                  className="inline-flex items-center gap-1 text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {t.active ? (
                     <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">

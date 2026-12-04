@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getRequestSession } from '@/lib/server/auth';
 import { R2_MEDIA } from '@/lib/constants';
 import {
@@ -6,7 +7,9 @@ import {
   createBlog,
   updateBlog,
   deleteBlog,
+  notifySuperAdminsOfAdminChange,
   syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
 } from '@/lib/server/store';
 
 // Helper to check blog access
@@ -28,7 +31,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  await syncFromMongoDBIfNeeded();
+  await syncFromMongoDBIfNeeded(true);
   const blogs = getAllBlogs();
   return NextResponse.json({ success: true, blogs });
 }
@@ -41,6 +44,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { title, slug, category, date, readTime, author, authorRole, image, excerpt, content, published } = body;
 
@@ -62,6 +66,17 @@ export async function POST(request: NextRequest) {
       published: published !== undefined ? Boolean(published) : true,
     });
 
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Blog Article Created',
+      message: `${auth.user!.name} (@${auth.user!.username}) published article "${blog.title}"`,
+      href: '/admin/blog',
+      module: 'Blog',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/blog');
+    revalidatePath('/blog/[slug]', 'page');
+
     return NextResponse.json({ success: true, message: 'Article created successfully.', blog });
   } catch (err) {
     console.error('[Admin Blog Create Error]:', err);
@@ -77,6 +92,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { slug, ...updates } = body;
 
@@ -88,6 +104,17 @@ export async function PATCH(request: NextRequest) {
     if (!updated) {
       return NextResponse.json({ success: false, error: 'Article not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Blog Article Updated',
+      message: `${auth.user!.name} (@${auth.user!.username}) updated article "${updated.title}"`,
+      href: '/admin/blog',
+      module: 'Blog',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/blog');
+    revalidatePath('/blog/[slug]', 'page');
 
     return NextResponse.json({ success: true, message: 'Article updated successfully.', blog: updated });
   } catch (err) {
@@ -104,6 +131,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const { searchParams } = new URL(request.url);
     const slug = searchParams.get('slug');
 
@@ -111,10 +139,22 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Article slug is required.' }, { status: 400 });
     }
 
+    const existing = getAllBlogs().find((b) => b.slug === slug);
     const ok = deleteBlog(slug);
     if (!ok) {
       return NextResponse.json({ success: false, error: 'Article not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Blog Article Deleted',
+      message: `${auth.user!.name} (@${auth.user!.username}) deleted article "${existing?.title || slug}"`,
+      href: '/admin/blog',
+      module: 'Blog',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/blog');
+    revalidatePath('/blog/[slug]', 'page');
 
     return NextResponse.json({ success: true, message: 'Article deleted successfully.' });
   } catch (err) {

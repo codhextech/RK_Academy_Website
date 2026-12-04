@@ -180,7 +180,7 @@ export const WHY_CHOOSE_US_IELTS = [
   },
   {
     title: 'Flexible Schedules',
-    description: 'Classes designed to fit your busy lifestyle—offered both online and offline (weekday & weekend slots).',
+    description: 'Classes designed to fit your busy lifestyle-offered both online and offline (weekday & weekend slots).',
     icon: 'Calendar',
   },
   {

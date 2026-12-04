@@ -369,7 +369,7 @@ export default function StudentSuccessClient({
                           setLightbox({
                             open: true,
                             image: item.scorecardImage,
-                            title: `${item.studentName} — ${item.overallScore}`,
+                            title: `${item.studentName} - ${item.overallScore}`,
                             subtitle: `${item.examType} | ${item.destination}`,
                           })
                         }
@@ -435,7 +435,7 @@ export default function StudentSuccessClient({
                           setLightbox({
                             open: true,
                             image: item.scorecardImage,
-                            title: `${item.studentName} — ${item.overallScore}`,
+                            title: `${item.studentName} - ${item.overallScore}`,
                             subtitle: `${item.examType} | ${item.destination}`,
                           })
                         }
@@ -722,7 +722,7 @@ export default function StudentSuccessClient({
                                 setLightbox({
                                   open: true,
                                   image: story.handwrittenImage!,
-                                  title: `Handwritten Feedback — ${story.name}`,
+                                  title: `Handwritten Feedback - ${story.name}`,
                                   subtitle: `${story.course} • Verified Handwritten Student Note`,
                                 })
                               }

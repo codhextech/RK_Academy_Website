@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Phone, Mail, MapPin, Clock, ArrowRight, ShieldCheck, ExternalLink, Lock } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, ArrowRight, ExternalLink, Lock } from 'lucide-react';
 import WhatsAppIcon from '@/components/common/WhatsAppIcon';
 import { ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
 
@@ -25,10 +25,6 @@ export default function Footer() {
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-sm">
               <strong>RK International Language Academy</strong> (The Way of Success) is Northern Sri Lanka&apos;s premier institute for IELTS Academic, General Training, PTE, and Spoken English preparation.
             </p>
-            <div className="inline-flex items-center gap-2 text-xs text-sky-300 bg-[#0A3663] px-3 py-1.5 rounded-lg border border-sky-800">
-              <ShieldCheck className="w-4 h-4 text-[#0098DA] shrink-0" />
-              <span>British Council & IDP Exam Registration Guidance</span>
-            </div>
           </div>
 
           {/* Col 2: Our Courses (3 cols) */}

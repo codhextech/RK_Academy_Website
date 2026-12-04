@@ -5,16 +5,17 @@ import {
   Users,
   UserPlus,
   Shield,
-  ShieldCheck,
   ShieldAlert,
   KeyRound,
   Trash2,
   Check,
   X,
-  Sliders,
   AlertCircle,
-  Sparkles,
   Lock,
+  Eye,
+  EyeOff,
+  Copy,
+  RefreshCw,
 } from 'lucide-react';
 
 interface AdminPermissions {
@@ -38,7 +39,7 @@ interface AdminUser {
 
 export default function AdminsManagementPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [maxAdminsLimit, setMaxAdminsLimit] = useState<number>(5);
+  const maxAdminsLimit = 4;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -46,13 +47,15 @@ export default function AdminsManagementPage() {
   // Modal States
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditPermissionsModal, setShowEditPermissionsModal] = useState(false);
-  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [showCredentialsModal, setShowCredentialsModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [credentialUser, setCredentialUser] = useState<AdminUser | null>(null);
 
   // Add Form State
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<'staff' | 'superadmin'>('staff');
   const [newPermissions, setNewPermissions] = useState<AdminPermissions>({
     enquiries: true,
@@ -64,6 +67,18 @@ export default function AdminsManagementPage() {
   });
   const [submittingAdd, setSubmittingAdd] = useState(false);
 
+  // View Credentials & Change Password Modal State
+  // In-memory only (never stored in DB) so Super Admin can view/copy passwords set in this session
+  const [sessionPasswords, setSessionPasswords] = useState<Record<string, string>>({});
+  const [showSavedPassword, setShowSavedPassword] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+  const [confirmResetPassword, setConfirmResetPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [submittingPassword, setSubmittingPassword] = useState(false);
+  const [passwordModalError, setPasswordModalError] = useState<string | null>(null);
+  const [passwordModalSuccess, setPasswordModalSuccess] = useState<string | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
   // Edit Permissions Form State
   const [editPermissions, setEditPermissions] = useState<AdminPermissions>({
     enquiries: false,
@@ -74,10 +89,6 @@ export default function AdminsManagementPage() {
     testimonials: false,
   });
   const [submittingEdit, setSubmittingEdit] = useState(false);
-
-  // Quantity Limit Form State
-  const [newLimitInput, setNewLimitInput] = useState<number>(5);
-  const [submittingLimit, setSubmittingLimit] = useState(false);
 
   const fetchUsers = async () => {
     try {
@@ -92,8 +103,6 @@ export default function AdminsManagementPage() {
       }
 
       setUsers(data.users || []);
-      setMaxAdminsLimit(data.maxAdminsLimit || 5);
-      setNewLimitInput(data.maxAdminsLimit || 5);
     } catch (err) {
       console.error(err);
       setError('Could not connect to server.');
@@ -132,17 +141,105 @@ export default function AdminsManagementPage() {
         return;
       }
 
-      setSuccessMsg(`Admin user @${newUsername} created successfully.`);
+      const createdUsername = newUsername.trim().toLowerCase();
+      if (data.user?.id) {
+        setSessionPasswords((prev) => ({ ...prev, [data.user.id]: newPassword }));
+      }
+      setSuccessMsg(`Admin user @${createdUsername} created successfully.`);
       setShowAddModal(false);
       setNewUsername('');
       setNewName('');
       setNewPassword('');
+      setShowNewPassword(false);
       fetchUsers();
     } catch (err) {
       console.error(err);
       setError('Network error occurred.');
     } finally {
       setSubmittingAdd(false);
+    }
+  };
+
+  // Open View Credentials & Change Password Modal
+  const openCredentialsModal = (user: AdminUser) => {
+    setCredentialUser(user);
+    setShowSavedPassword(false);
+    setResetPassword('');
+    setConfirmResetPassword('');
+    setShowResetPassword(false);
+    setPasswordModalError(null);
+    setPasswordModalSuccess(null);
+    setCopiedField(null);
+    setShowCredentialsModal(true);
+  };
+
+  const handleCopyText = (text: string, fieldKey: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(fieldKey);
+    setTimeout(() => {
+      setCopiedField((curr) => (curr === fieldKey ? null : curr));
+    }, 2000);
+  };
+
+  const handleGeneratePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#';
+    let generated = 'RK@';
+    for (let i = 0; i < 8; i++) {
+      generated += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setResetPassword(generated);
+    setConfirmResetPassword(generated);
+    setShowResetPassword(true);
+    setPasswordModalError(null);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!credentialUser) return;
+
+    setPasswordModalError(null);
+    setPasswordModalSuccess(null);
+
+    const trimmed = resetPassword.trim();
+    if (trimmed.length < 6) {
+      setPasswordModalError('New password must be at least 6 characters long.');
+      return;
+    }
+
+    if (trimmed !== confirmResetPassword.trim()) {
+      setPasswordModalError('Passwords do not match. Please re-enter carefully.');
+      return;
+    }
+
+    setSubmittingPassword(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: credentialUser.id,
+          password: trimmed,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setPasswordModalError(data.error || 'Failed to update password.');
+        setSubmittingPassword(false);
+        return;
+      }
+
+      setSessionPasswords((prev) => ({ ...prev, [credentialUser.id]: trimmed }));
+      setShowSavedPassword(true);
+      setResetPassword('');
+      setConfirmResetPassword('');
+      setPasswordModalSuccess(`Password updated for @${credentialUser.username}.`);
+      setSuccessMsg(`Password changed successfully for @${credentialUser.username}.`);
+    } catch (err) {
+      console.error(err);
+      setPasswordModalError('Connection error while updating password.');
+    } finally {
+      setSubmittingPassword(false);
     }
   };
 
@@ -237,38 +334,6 @@ export default function AdminsManagementPage() {
     }
   };
 
-  // Update Max Admins Limit (Quantity Control)
-  const handleSaveLimit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmittingLimit(true);
-
-    try {
-      const res = await fetch('/api/admin/users', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          maxAdminsLimit: Number(newLimitInput),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to update admin quantity limit.');
-        setSubmittingLimit(false);
-        return;
-      }
-
-      setSuccessMsg(`Admin quantity limit set to ${newLimitInput}.`);
-      setShowLimitModal(false);
-      fetchUsers();
-    } catch (err) {
-      console.error(err);
-      setError('Error updating limit.');
-    } finally {
-      setSubmittingLimit(false);
-    }
-  };
-
   const isLimitReached = users.length >= maxAdminsLimit;
 
   return (
@@ -291,14 +356,6 @@ export default function AdminsManagementPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowLimitModal(true)}
-            className="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-          >
-            <Sliders className="w-4 h-4 text-purple-600" />
-            <span>Adjust Admin Limit ({maxAdminsLimit})</span>
-          </button>
-
           <button
             onClick={() => setShowAddModal(true)}
             disabled={isLimitReached}
@@ -495,6 +552,15 @@ export default function AdminsManagementPage() {
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => openCredentialsModal(u)}
+                            className="p-1.5 text-slate-600 hover:text-[#0098DA] hover:bg-sky-50 border border-slate-200 hover:border-sky-200 rounded-lg transition-colors cursor-pointer"
+                            title="View Credentials & Change Password"
+                            aria-label={`View credentials and change password for ${u.username}`}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+
                           {!isSuper && (
                             <button
                               onClick={() => openEditModal(u)}
@@ -588,14 +654,24 @@ export default function AdminsManagementPage() {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Temporary Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:ring-2 focus:ring-[#0098DA] focus:outline-none"
-                />
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    className="w-full pl-3.5 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:ring-2 focus:ring-[#0098DA] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -803,66 +879,250 @@ export default function AdminsManagementPage() {
         </div>
       )}
 
-      {/* MODAL 3: ADJUST ADMIN QUANTITY LIMIT */}
-      {showLimitModal && (
+      {/* MODAL 3: VIEW ACCOUNT CREDENTIALS & CHANGE PASSWORD */}
+      {showCredentialsModal && credentialUser && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-[#062343] flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-purple-600" />
-                <span>Adjust Admin Quantity Limit</span>
-              </h3>
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100 gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-[#0098DA] shrink-0">
+                  <KeyRound className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#062343]">Account Credentials &amp; Password</h3>
+                  <p className="text-xs text-slate-500">{credentialUser.name}</p>
+                </div>
+              </div>
               <button
-                onClick={() => setShowLimitModal(false)}
-                className="text-slate-400 hover:text-slate-700"
+                type="button"
+                onClick={() => setShowCredentialsModal(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveLimit} className="space-y-4">
-              <p className="text-xs text-slate-600 leading-relaxed">
-                As Super Admin, you can set the maximum number of administrative accounts allowed to exist simultaneously on this platform.
-              </p>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Maximum Admin Accounts Allowed
-                </label>
-                <input
-                  type="number"
-                  min={users.length}
-                  max={50}
-                  required
-                  value={newLimitInput}
-                  onChange={(e) => setNewLimitInput(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:ring-2 focus:ring-[#0098DA] focus:outline-none"
-                />
-                <span className="text-[11px] text-slate-400 mt-1 block">
-                  Cannot be lower than current active user count ({users.length}).
+            {/* Account Summary & Login Username */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5">
+                <span className="text-slate-500 font-semibold">Account Role</span>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold text-[11px] ${
+                    credentialUser.role === 'superadmin'
+                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                      : 'bg-sky-100 text-[#0098DA] border border-sky-200'
+                  }`}
+                >
+                  {credentialUser.role === 'superadmin' ? 'Super Admin' : 'Staff Admin'}
                 </span>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-3">
+              {/* Username Field with Copy */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Login Username
+                </label>
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                  <span className="font-mono text-sm font-bold text-[#062343] select-all">
+                    {credentialUser.username}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(credentialUser.username, 'username')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-white hover:bg-sky-50 text-slate-700 hover:text-[#0098DA] border border-slate-200 transition-colors cursor-pointer"
+                  >
+                    {copiedField === 'username' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Password Status / Reveal Box */}
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Current Password
+                </label>
+                {sessionPasswords[credentialUser.id] ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl">
+                      <span className="font-mono text-sm font-bold text-[#062343] select-all">
+                        {showSavedPassword
+                          ? sessionPasswords[credentialUser.id]
+                          : '•'.repeat(Math.max(8, sessionPasswords[credentialUser.id].length))}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowSavedPassword((v) => !v)}
+                          className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors cursor-pointer"
+                          title={showSavedPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showSavedPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(sessionPasswords[credentialUser.id], 'password')}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors cursor-pointer"
+                        >
+                          {copiedField === 'password' ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="text-emerald-700">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          `Username: ${credentialUser.username}\nPassword: ${sessionPasswords[credentialUser.id]}`,
+                          'both'
+                        )
+                      }
+                      className="w-full py-1.5 text-[11px] font-bold text-[#0098DA] hover:text-[#0A3663] bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200/80 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedField === 'both' ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-emerald-700">Copied Username &amp; Password!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy Username &amp; Password Together</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-sm font-bold text-slate-400 tracking-widest">
+                        ••••••••••••
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                        <Lock className="w-3 h-3 text-[#0098DA]" />
+                        Encrypted
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Passwords are securely encrypted and cannot be viewed once saved. Set a new password below to update or share credentials.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Change / Reset Password Form */}
+            <form onSubmit={handleChangePassword} className="pt-4 border-t border-slate-100 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[#062343] uppercase tracking-wider">
+                  Change / Reset Password
+                </span>
                 <button
                   type="button"
-                  onClick={() => setShowLimitModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 rounded-xl"
+                  onClick={handleGeneratePassword}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0098DA] hover:text-[#0A3663] cursor-pointer"
                 >
-                  Cancel
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Generate Strong</span>
+                </button>
+              </div>
+
+              {passwordModalError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{passwordModalError}</span>
+                </div>
+              )}
+
+              {passwordModalSuccess && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{passwordModalSuccess}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showResetPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={resetPassword}
+                    onChange={(e) => setResetPassword(e.target.value)}
+                    placeholder="Enter new password (min 6 characters)"
+                    className="w-full pl-3.5 pr-10 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:ring-2 focus:ring-[#0098DA] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                    aria-label={showResetPassword ? 'Hide new password' : 'Show new password'}
+                  >
+                    {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Confirm New Password
+                </label>
+                <input
+                  type={showResetPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={confirmResetPassword}
+                  onChange={(e) => setConfirmResetPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:bg-white focus:ring-2 focus:ring-[#0098DA] focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCredentialsModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  Close
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingLimit}
-                  className="px-4 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow-xs disabled:opacity-50"
+                  disabled={submittingPassword}
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#0098DA] hover:bg-[#0082ba] rounded-xl shadow-xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {submittingLimit ? 'Updating...' : 'Save Limit'}
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{submittingPassword ? 'Updating...' : 'Update Password'}</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
     </div>
   );
 }

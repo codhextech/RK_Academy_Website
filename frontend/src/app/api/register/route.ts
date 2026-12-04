@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { addEnquiry, syncFromMongoDBIfNeeded } from '@/lib/server/store';
+import { addEnquiry, notifyEnrollment, syncFromMongoDBIfNeeded, waitForStorePersistence } from '@/lib/server/store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -43,6 +43,15 @@ export async function POST(request: NextRequest) {
       signature: body.signature || fullName,
       signatureDate: body.signatureDate || new Date().toISOString().split('T')[0],
     });
+
+    notifyEnrollment({
+      studentName: fullName,
+      course: saved.coursePreference || 'Course',
+      regNo,
+      mode: saved.preferredMode === 'online' ? 'Online' : 'In-Person',
+      isRegistration: true,
+    });
+    await waitForStorePersistence();
 
     return NextResponse.json(
       {

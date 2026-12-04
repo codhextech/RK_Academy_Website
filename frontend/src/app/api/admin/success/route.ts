@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getRequestSession } from '@/lib/server/auth';
 import {
   getExamResults,
@@ -13,7 +14,9 @@ import {
   addStudentStory,
   updateStudentStory,
   deleteStudentStory,
+  notifySuperAdminsOfAdminChange,
   syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
 } from '@/lib/server/store';
 import { isR2Configured } from '@/lib/server/storage';
 
@@ -28,7 +31,7 @@ async function checkAuth(request: NextRequest) {
 // GET /api/admin/success - List all results, events, and stories + R2 status
 export async function GET() {
   try {
-    await syncFromMongoDBIfNeeded();
+    await syncFromMongoDBIfNeeded(true);
     const examResults = getExamResults();
     const events = getAcademyEvents();
     const stories = getStudentStories();
@@ -55,6 +58,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { type, data } = body;
 
@@ -63,6 +67,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: 'Student name and overall score are required.' }, { status: 400 });
       }
       const item = addExamResult(data);
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Exam Result Added',
+        message: `${auth.user!.name} (@${auth.user!.username}) added exam result for "${item.studentName}" (${item.overallScore})`,
+        href: '/admin/success',
+        module: 'Success & Events',
+      });
+      await waitForStorePersistence();
+      revalidatePath('/student-success');
+      revalidatePath('/');
       return NextResponse.json({ success: true, item, message: 'Exam result added successfully.' });
     }
 
@@ -71,6 +84,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: 'Event title and date are required.' }, { status: 400 });
       }
       const item = addAcademyEvent(data);
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Academy Event Added',
+        message: `${auth.user!.name} (@${auth.user!.username}) added event "${item.title}"`,
+        href: '/admin/success',
+        module: 'Success & Events',
+      });
+      await waitForStorePersistence();
+      revalidatePath('/student-success');
+      revalidatePath('/');
       return NextResponse.json({ success: true, item, message: 'Academy event added successfully.' });
     }
 
@@ -79,6 +101,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: 'Student name and comment are required.' }, { status: 400 });
       }
       const item = addStudentStory(data);
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Student Story Added',
+        message: `${auth.user!.name} (@${auth.user!.username}) added student review from "${item.name}"`,
+        href: '/admin/success',
+        module: 'Success & Events',
+      });
+      await waitForStorePersistence();
+      revalidatePath('/student-success');
+      revalidatePath('/');
       return NextResponse.json({ success: true, item, message: 'Student story added successfully.' });
     }
 
@@ -97,6 +128,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { type, id, updates } = body;
 
@@ -107,12 +139,30 @@ export async function PUT(request: NextRequest) {
     if (type === 'exam-result') {
       const updated = updateExamResult(id, updates);
       if (!updated) return NextResponse.json({ success: false, error: 'Exam result not found.' }, { status: 404 });
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Exam Result Updated',
+        message: `${auth.user!.name} (@${auth.user!.username}) updated exam result for "${updated.studentName}"`,
+        href: '/admin/success',
+        module: 'Success & Events',
+      });
+      await waitForStorePersistence();
+      revalidatePath('/student-success');
+      revalidatePath('/');
       return NextResponse.json({ success: true, item: updated, message: 'Exam result updated successfully.' });
     }
 
     if (type === 'event') {
       const updated = updateAcademyEvent(id, updates);
       if (!updated) return NextResponse.json({ success: false, error: 'Event not found.' }, { status: 404 });
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Academy Event Updated',
+        message: `${auth.user!.name} (@${auth.user!.username}) updated event "${updated.title}"`,
+        href: '/admin/success',
+        module: 'Success & Events',
+      });
+      await waitForStorePersistence();
+      revalidatePath('/student-success');
+      revalidatePath('/');
       return NextResponse.json({ success: true, item: updated, message: 'Event updated successfully.' });
     }
 
@@ -131,6 +181,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
     const id = searchParams.get('id');
@@ -140,17 +191,53 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (type === 'exam-result') {
+      const existing = getExamResults().find((r) => r.id === id);
       const deleted = deleteExamResult(id);
+      if (deleted) {
+        notifySuperAdminsOfAdminChange(auth.user!, {
+          title: 'Exam Result Deleted',
+          message: `${auth.user!.name} (@${auth.user!.username}) deleted exam result "${existing?.studentName || id}"`,
+          href: '/admin/success',
+          module: 'Success & Events',
+        });
+        await waitForStorePersistence();
+        revalidatePath('/student-success');
+        revalidatePath('/');
+      }
       return NextResponse.json({ success: deleted, message: deleted ? 'Exam result deleted.' : 'Item not found.' });
     }
 
     if (type === 'event') {
+      const existing = getAcademyEvents().find((e) => e.id === id);
       const deleted = deleteAcademyEvent(id);
+      if (deleted) {
+        notifySuperAdminsOfAdminChange(auth.user!, {
+          title: 'Academy Event Deleted',
+          message: `${auth.user!.name} (@${auth.user!.username}) deleted event "${existing?.title || id}"`,
+          href: '/admin/success',
+          module: 'Success & Events',
+        });
+        await waitForStorePersistence();
+        revalidatePath('/student-success');
+        revalidatePath('/');
+      }
       return NextResponse.json({ success: deleted, message: deleted ? 'Event deleted.' : 'Item not found.' });
     }
 
     if (type === 'story') {
+      const existing = getStudentStories().find((s) => s.id === id);
       const deleted = deleteStudentStory(id);
+      if (deleted) {
+        notifySuperAdminsOfAdminChange(auth.user!, {
+          title: 'Student Story Deleted',
+          message: `${auth.user!.name} (@${auth.user!.username}) deleted student story "${existing?.name || id}"`,
+          href: '/admin/success',
+          module: 'Success & Events',
+        });
+        await waitForStorePersistence();
+        revalidatePath('/student-success');
+        revalidatePath('/');
+      }
       return NextResponse.json({ success: deleted, message: deleted ? 'Story deleted.' : 'Item not found.' });
     }
 

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getRequestSession } from '@/lib/server/auth';
-import { getAcademySettings, updateAcademySettings, syncFromMongoDBIfNeeded } from '@/lib/server/store';
+import {
+  getAcademySettings,
+  updateAcademySettings,
+  notifySuperAdminsOfAdminChange,
+  syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
+} from '@/lib/server/store';
 
 // Helper to check settings access
 async function checkSettingsAccess(request: NextRequest) {
@@ -21,7 +28,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  await syncFromMongoDBIfNeeded();
+  await syncFromMongoDBIfNeeded(true);
   const settings = getAcademySettings();
   return NextResponse.json({ success: true, settings });
 }
@@ -34,9 +41,19 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded();
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const updated = updateAcademySettings(body);
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Academy Settings Updated',
+      message: `${auth.user!.name} (@${auth.user!.username}) updated Academy Site Settings`,
+      href: '/admin/settings',
+      module: 'Settings',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/', 'layout');
 
     return NextResponse.json({
       success: true,

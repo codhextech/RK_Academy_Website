@@ -273,9 +273,17 @@ export default function ImageUploadField({
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0">
-              <span className="text-[11px] text-slate-400">
-                {libraryImages.length} image{libraryImages.length !== 1 ? 's' : ''} in library
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0 gap-2">
+              <span className="text-[11px] text-slate-500 font-medium">
+                {libraryImages.length} image{libraryImages.length !== 1 ? 's' : ''} ·{' '}
+                <strong className="text-slate-700">
+                  {(
+                    libraryImages.reduce((acc, img) => acc + (img.size || 0), 0) /
+                    (1024 * 1024)
+                  ).toFixed(2)}{' '}
+                  MB
+                </strong>{' '}
+                / 100 MB used
               </span>
               <button
                 type="button"

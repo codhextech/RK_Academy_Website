@@ -5,7 +5,16 @@ import {
   listUploadedFiles,
   deleteUploadedFile,
   isR2Configured,
+  getTotalStorageUsage,
+  MAX_TOTAL_STORAGE_BYTES,
+  MAX_TOTAL_STORAGE_MB,
+  MAX_SINGLE_FILE_BYTES,
 } from '@/lib/server/storage';
+import {
+  notifySuperAdminsOfAdminChange,
+  syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
+} from '@/lib/server/store';
 
 // Verify admin session for upload operations
 async function checkAuth(request: NextRequest) {
@@ -24,10 +33,15 @@ export async function GET(request: NextRequest) {
   }
 
   const images = await listUploadedFiles();
+  const usage = await getTotalStorageUsage(images);
+
   return NextResponse.json({
     success: true,
     images,
     r2Active: isR2Configured(),
+    storageUsedBytes: usage.totalBytes,
+    storageLimitBytes: usage.maxBytes,
+    storageRemainingBytes: usage.remainingBytes,
   });
 }
 
@@ -55,21 +69,53 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Limit size to 10MB
-    if (file.size > 10 * 1024 * 1024) {
+    // Limit single file size to 10MB
+    if (file.size > MAX_SINGLE_FILE_BYTES) {
       return NextResponse.json(
         { success: false, error: 'Image size exceeds maximum limit of 10MB.' },
         { status: 400 }
       );
     }
 
+    // Enforce 100MB total storage quota across all uploaded media
+    const usage = await getTotalStorageUsage();
+    if (usage.totalBytes + file.size > MAX_TOTAL_STORAGE_BYTES) {
+      const usedMB = (usage.totalBytes / (1024 * 1024)).toFixed(2);
+      const remainingMB = (usage.remainingBytes / (1024 * 1024)).toFixed(2);
+      const fileMB = (file.size / (1024 * 1024)).toFixed(2);
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'STORAGE_LIMIT_EXCEEDED',
+          error: `Storage limit exceeded: Maximum ${MAX_TOTAL_STORAGE_MB} MB total storage allowed. This image (${fileMB} MB) cannot be uploaded because ${usedMB} MB is already used (${remainingMB} MB remaining). Please delete unused images first.`,
+          storageUsedBytes: usage.totalBytes,
+          storageLimitBytes: MAX_TOTAL_STORAGE_BYTES,
+          storageRemainingBytes: usage.remainingBytes,
+        },
+        { status: 413 }
+      );
+    }
+
     const saved = await saveUploadedFile(file);
+    const updatedUsedBytes = usage.totalBytes + saved.size;
+
+    await syncFromMongoDBIfNeeded();
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Media Image Uploaded',
+      message: `${auth.user!.name} (@${auth.user!.username}) uploaded "${saved.filename}"`,
+      href: '/admin/media',
+      module: 'Media',
+    });
+    await waitForStorePersistence();
 
     return NextResponse.json({
       success: true,
       message: 'Image uploaded successfully.',
       image: saved,
       url: saved.url,
+      storageUsedBytes: updatedUsedBytes,
+      storageLimitBytes: MAX_TOTAL_STORAGE_BYTES,
+      storageRemainingBytes: Math.max(0, MAX_TOTAL_STORAGE_BYTES - updatedUsedBytes),
     });
   } catch (err) {
     console.error('[Upload Error]:', err);
@@ -96,6 +142,15 @@ export async function DELETE(request: NextRequest) {
     if (!deleted) {
       return NextResponse.json({ success: false, error: 'File not found.' }, { status: 404 });
     }
+
+    await syncFromMongoDBIfNeeded();
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Media Image Deleted',
+      message: `${auth.user!.name} (@${auth.user!.username}) deleted image "${filename}"`,
+      href: '/admin/media',
+      module: 'Media',
+    });
+    await waitForStorePersistence();
 
     return NextResponse.json({ success: true, message: 'Image deleted successfully.' });
   } catch (err) {

@@ -36,12 +36,28 @@ function registrationCategory(course: (typeof ACADEMY_COURSES)[number]): string 
   return course.category === 'Foreign Languages' ? 'Other' : 'English';
 }
 
+function sanitizePhoneInput(value: string): string {
+  const cleaned = value.replace(/[^0-9+\s-]/g, '');
+  return cleaned.startsWith('+')
+    ? '+' + cleaned.slice(1).replace(/\+/g, '')
+    : cleaned.replace(/\+/g, '');
+}
+
+function isValidPhoneNumber(value: string): boolean {
+  const trimmed = value.trim();
+  if (!/^\+?[0-9\s-]+$/.test(trimmed)) return false;
+  const digitCount = trimmed.replace(/\D/g, '').length;
+  return digitCount >= 9 && digitCount <= 15;
+}
+
 function RegisterFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [whatsappError, setWhatsappError] = useState('');
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [sameAsMobile, setSameAsMobile] = useState(true);
   const preselectedCourse = searchParams.get('course') || 'ielts-ukvi';
@@ -73,7 +89,7 @@ function RegisterFormContent() {
     preferredMode: 'offline', // physical vs online
     duration: '8 Weeks (60+ Hours)',
     totalFee: '45,000 LKR',
-    paymentMethod: 'Cash',
+    paymentMethod: 'Pending (Office Use)',
     termsAccepted: false,
     signature: '',
     signatureDate: new Date().toISOString().split('T')[0],
@@ -99,22 +115,62 @@ function RegisterFormContent() {
 
   // Keep WhatsApp in sync if "Same as Mobile" checked
   const handlePhoneChange = (val: string) => {
+    const sanitized = sanitizePhoneInput(val);
+    setPhoneError('');
+    if (sameAsMobile) {
+      setWhatsappError('');
+    }
     setFormData((prev) => ({
       ...prev,
-      phone: val,
-      whatsapp: sameAsMobile ? val : prev.whatsapp,
+      phone: sanitized,
+      whatsapp: sameAsMobile ? sanitized : prev.whatsapp,
     }));
   };
 
+  const selectedCategories = formData.courseCategory
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+
   const handleCategoryChange = (category: string) => {
-    const course = ACADEMY_COURSES.find((item) => registrationCategory(item) === category);
-    setFormData((prev) => ({
-      ...prev,
-      courseCategory: category,
-      coursePreference: course?.title || 'Custom Language Coaching',
-      duration: course?.duration || 'Contact Admissions',
-      totalFee: course?.feeLKR ? course.feeLKR.toLocaleString() + ' LKR' : 'Contact Admissions',
-    }));
+    setFormData((prev) => {
+      const current = prev.courseCategory
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+      const exists = current.includes(category);
+      // Keep at least 1 category selected
+      const nextCategories = exists
+        ? current.length > 1
+          ? current.filter((c) => c !== category)
+          : current
+        : [...current, category];
+
+      const matchingCourses = ACADEMY_COURSES.filter((item) =>
+        nextCategories.includes(registrationCategory(item))
+      );
+      const stillValid =
+        matchingCourses.some((c) => c.title === prev.coursePreference) ||
+        (nextCategories.includes('Other') && prev.coursePreference === 'Custom Language Coaching');
+
+      const fallbackCourse = matchingCourses[0];
+      const nextPreference = stillValid
+        ? prev.coursePreference
+        : fallbackCourse?.title || 'Custom Language Coaching';
+
+      return {
+        ...prev,
+        courseCategory: nextCategories.join(', '),
+        coursePreference: nextPreference,
+        duration: stillValid ? prev.duration : fallbackCourse?.duration || 'Contact Admissions',
+        totalFee: stillValid
+          ? prev.totalFee
+          : fallbackCourse?.feeLKR
+          ? fallbackCourse.feeLKR.toLocaleString() + ' LKR'
+          : 'Contact Admissions',
+      };
+    });
   };
 
   const handleCourseSelect = (courseTitle: string) => {
@@ -130,6 +186,22 @@ function RegisterFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmissionError('');
+    setPhoneError('');
+    setWhatsappError('');
+
+    if (!isValidPhoneNumber(formData.phone)) {
+      const msg = 'Please enter a valid Mobile number (9–15 digits, numbers only).';
+      setPhoneError(msg);
+      setSubmissionError(msg);
+      return;
+    }
+
+    if (!sameAsMobile && formData.whatsapp.trim() && !isValidPhoneNumber(formData.whatsapp)) {
+      const msg = 'Please enter a valid WhatsApp number (9–15 digits, numbers only).';
+      setWhatsappError(msg);
+      setSubmissionError(msg);
+      return;
+    }
 
     if (!formData.termsAccepted) {
       setSubmissionError('Please check and accept the Terms and Conditions in Section 11 to proceed.');
@@ -197,7 +269,7 @@ function RegisterFormContent() {
               Registration Submitted Successfully!
             </h1>
             <p className="text-sm text-slate-600 max-w-lg mx-auto">
-              Thank you, <strong className="text-slate-900">{formData.firstName} {formData.lastName}</strong>. Your official admission application has been registered in the RK Academy database.
+              Thank you, <strong className="text-slate-900">{formData.firstName} {formData.lastName}</strong>. Your official admission application has been received by the RK Academy Admissions Office.
             </p>
           </div>
 
@@ -219,13 +291,9 @@ function RegisterFormContent() {
                 {formData.preferredMode === 'online' ? 'Live Online Virtual' : 'Physical In-Person (Kilinochchi)'}
               </span>
             </div>
-            <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+            <div className="flex justify-between items-center">
               <span className="text-slate-500 font-semibold">Contact Mobile:</span>
               <span className="font-bold text-slate-800">{formData.phone}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-500 font-semibold">Payment Method:</span>
-              <span className="font-bold text-slate-800">{formData.paymentMethod}</span>
             </div>
           </div>
 
@@ -563,12 +631,25 @@ function RegisterFormContent() {
                   </label>
                   <input aria-label="Mobile number"
                     type="tel"
+                    inputMode="tel"
                     required
-                    placeholder="e.g. 077 123 4567 / 074 022 4355"
+                    maxLength={20}
+                    pattern="^\+?[0-9\s\-]{9,20}$"
+                    title="Enter a valid phone number (9 to 15 digits, numbers only; optional leading +)"
+                    placeholder="e.g. 077 123 4567 / +94 74 022 4355"
                     value={formData.phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:ring-2 focus:ring-[#0098DA] bg-white"
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-hidden focus:ring-2 bg-white ${
+                      phoneError
+                        ? 'border-rose-500 focus:ring-rose-500'
+                        : 'border-slate-300 focus:ring-[#0098DA]'
+                    }`}
                   />
+                  {phoneError && (
+                    <p role="alert" className="text-xs font-medium text-rose-600 mt-1">
+                      {phoneError}
+                    </p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2 space-y-2">
@@ -583,6 +664,7 @@ function RegisterFormContent() {
                         onChange={(e) => {
                           setSameAsMobile(e.target.checked);
                           if (e.target.checked) {
+                            setWhatsappError('');
                             setFormData((prev) => ({ ...prev, whatsapp: prev.phone }));
                           }
                         }}
@@ -593,14 +675,29 @@ function RegisterFormContent() {
                   </div>
                   <input aria-label="WhatsApp number"
                     type="tel"
+                    inputMode="tel"
+                    maxLength={20}
+                    pattern="^\+?[0-9\s\-]{9,20}$"
+                    title="Enter a valid WhatsApp number (9 to 15 digits, numbers only; optional leading +)"
                     placeholder="e.g. 077 123 4567"
                     value={formData.whatsapp}
                     disabled={sameAsMobile}
-                    onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:ring-2 focus:ring-[#0098DA] ${
-                      sameAsMobile ? 'bg-slate-100 text-slate-600' : 'bg-white'
-                    }`}
+                    onChange={(e) => {
+                      const sanitized = sanitizePhoneInput(e.target.value);
+                      setWhatsappError('');
+                      setFormData({ ...formData, whatsapp: sanitized });
+                    }}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-hidden focus:ring-2 ${
+                      whatsappError
+                        ? 'border-rose-500 focus:ring-rose-500'
+                        : 'border-slate-300 focus:ring-[#0098DA]'
+                    } ${sameAsMobile ? 'bg-slate-100 text-slate-600' : 'bg-white'}`}
                   />
+                  {whatsappError && (
+                    <p role="alert" className="text-xs font-medium text-rose-600 mt-1">
+                      {whatsappError}
+                    </p>
+                  )}
                 </div>
               </div>
             </section>
@@ -671,15 +768,15 @@ function RegisterFormContent() {
                       type="button"
                       onClick={() => handleCategoryChange(cat.id)}
                       className={`p-2.5 rounded-xl border text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        formData.courseCategory === cat.id
+                        selectedCategories.includes(cat.id)
                           ? 'bg-[#0098DA] text-white border-[#0098DA] shadow-xs'
                           : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                       }`}
                     >
                       <div className={`w-3.5 h-3.5 border-2 rounded-sm flex items-center justify-center ${
-                        formData.courseCategory === cat.id ? 'border-white bg-white' : 'border-slate-400'
+                        selectedCategories.includes(cat.id) ? 'border-white bg-white' : 'border-slate-400'
                       }`}>
-                        {formData.courseCategory === cat.id && <div className="w-2 h-2 bg-[#0098DA]" />}
+                        {selectedCategories.includes(cat.id) && <div className="w-2 h-2 bg-[#0098DA]" />}
                       </div>
                       <span>{cat.label}</span>
                     </button>
@@ -697,10 +794,10 @@ function RegisterFormContent() {
                   onChange={(e) => handleCourseSelect(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:ring-2 focus:ring-[#0098DA] bg-white font-medium"
                 >
-                  {ACADEMY_COURSES.filter((course) => registrationCategory(course) === formData.courseCategory).map((course) => (
+                  {ACADEMY_COURSES.filter((course) => selectedCategories.includes(registrationCategory(course))).map((course) => (
                     <option key={course.slug} value={course.title}>{course.title}</option>
                   ))}
-                  {formData.courseCategory === 'Other' && (
+                  {selectedCategories.includes('Other') && (
                     <option value="Custom Language Coaching">Custom Language Coaching</option>
                   )}
                 </select>
@@ -793,68 +890,29 @@ function RegisterFormContent() {
 
             </div>
 
-            {/* SECTION 09 & 10: Course Fees & Method of Payment */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {/* SECTION 09: Course Fees (Payment Method is managed by Admin upon enrollment) */}
+            <section className="space-y-4">
+              <div className="bg-[#B8DCF5] text-[#0A3663] px-4 py-2 rounded-lg font-black text-sm tracking-wide flex items-center justify-between">
+                <span>09. Course Fees</span>
+              </div>
 
-              {/* 09. Course Fees */}
-              <section className="space-y-4">
-                <div className="bg-[#B8DCF5] text-[#0A3663] px-4 py-2 rounded-lg font-black text-sm tracking-wide flex items-center justify-between">
-                  <span>09. Course Fees</span>
-                </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-bold text-slate-600">Total:</span>
+                <input
+                  aria-label="Total course fee"
+                  type="text"
+                  value={formData.totalFee}
+                  onChange={(e) => setFormData({ ...formData, totalFee: e.target.value })}
+                  placeholder="e.g. 45,000 LKR"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#0A3663] bg-slate-50"
+                />
+              </div>
+            </section>
 
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-slate-600">Total:</span>
-                  <input
-                    aria-label="Total course fee"
-                    type="text"
-                    value={formData.totalFee}
-                    onChange={(e) => setFormData({ ...formData, totalFee: e.target.value })}
-                    placeholder="e.g. 45,000 LKR"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#0A3663] bg-slate-50"
-                  />
-                </div>
-              </section>
-
-              {/* 10. Method of Payment */}
-              <section className="space-y-4">
-                <div className="bg-[#B8DCF5] text-[#0A3663] px-4 py-2 rounded-lg font-black text-sm tracking-wide flex items-center justify-between">
-                  <span>10. Method of Payment</span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    { id: 'Cash', label: 'Cash' },
-                    { id: 'Check', label: 'Check' },
-                    { id: 'Card', label: 'Card' },
-                    { id: 'Other', label: 'Other' },
-                  ].map((pay) => (
-                    <button
-                      key={pay.id}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, paymentMethod: pay.id })}
-                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                        formData.paymentMethod === pay.id
-                          ? 'bg-[#0A3663] text-white border-[#0A3663] shadow-xs'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className={`w-3 h-3 border-2 rounded-xs flex items-center justify-center ${
-                        formData.paymentMethod === pay.id ? 'border-white bg-white' : 'border-slate-400'
-                      }`}>
-                        {formData.paymentMethod === pay.id && <div className="w-1.5 h-1.5 bg-[#0A3663]" />}
-                      </div>
-                      <span>{pay.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-            </div>
-
-            {/* SECTION 11: Terms and conditions (Exact Bilingual English & Tamil Clauses from Physical Form) */}
+            {/* SECTION 10: Terms and conditions (Exact Bilingual English & Tamil Clauses from Physical Form) */}
             <section className="space-y-4 pt-4 border-t-2 border-slate-200">
               <div className="bg-[#B8DCF5] text-[#0A3663] px-4 py-2 rounded-lg font-black text-sm tracking-wide flex items-center justify-between">
-                <span>11. Term and conditions :</span>
+                <span>10. Term and conditions :</span>
                 <span className="text-xs font-bold opacity-75">விதிமுறைகள் மற்றும் நிபந்தனைகள்</span>
               </div>
 

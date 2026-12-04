@@ -196,7 +196,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: 'Understanding UK University Band Requirements',
         paragraphs: [
           'The United Kingdom remains one of the top destinations for Sri Lankan students pursuing undergraduate, Master’s, and PhD programs. However, UK Home Office visa rules and individual university admission criteria must be understood clearly.',
-          'While the UK Visas and Immigration (UKVI) minimum for degree-level courses is CEFR Level B2 (equivalent to IELTS 5.5 in each component), top-ranking UK universities set their own higher benchmarks—typically requesting Band 6.0 to 6.5 for undergraduate degrees and Band 6.5 to 7.0 for postgraduate degrees.',
+          'While the UK Visas and Immigration (UKVI) minimum for degree-level courses is CEFR Level B2 (equivalent to IELTS 5.5 in each component), top-ranking UK universities set their own higher benchmarks-typically requesting Band 6.0 to 6.5 for undergraduate degrees and Band 6.5 to 7.0 for postgraduate degrees.',
         ],
       },
       {
@@ -242,7 +242,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: 'Why CLB 9 is the Golden Ticket for Canadian PR',
         paragraphs: [
           'In the Canadian Express Entry Comprehensive Ranking System (CRS), language proficiency is the single most controllable factor that can skyrocket your score.',
-          'Under the Skill Transferability factors, jumping from CLB 8 to CLB 9 can award an astonishing 50 to 100 extra CRS points—often the difference between receiving an Invitation to Apply (ITA) or remaining stuck in the pool.',
+          'Under the Skill Transferability factors, jumping from CLB 8 to CLB 9 can award an astonishing 50 to 100 extra CRS points-often the difference between receiving an Invitation to Apply (ITA) or remaining stuck in the pool.',
         ],
       },
       {
@@ -296,7 +296,7 @@ export const BLOG_POSTS: BlogPost[] = [
     faqs: [
       {
         q: 'Why do most Sri Lankan applicants prefer PTE for Australia?',
-        a: 'Achieving PTE 79+ is generally more attainable than scoring Band 8.0 across all four IELTS sections—especially in Writing, where human examiners grade harshly.',
+        a: 'Achieving PTE 79+ is generally more attainable than scoring Band 8.0 across all four IELTS sections-especially in Writing, where human examiners grade harshly.',
       },
     ],
   },
@@ -421,7 +421,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt: 'Afraid of speaking English in public or interviews? Discover 7 practical techniques used in our Diploma in English classes to build instant conversational confidence.',
     content: [
       {
-        heading: 'Language Anxiety is Natural—Here is How to Conquer It',
+        heading: 'Language Anxiety is Natural-Here is How to Conquer It',
         paragraphs: [
           'Many students understand English when reading or listening, but freeze when asked to speak. This hesitation is not a lack of intelligence; it is a fear of making grammatical mistakes or mispronouncing words.',
           'At RK International Language Academy, our Spoken English courses create a motivating, judgment-free environment where students speak English from Day 1.',

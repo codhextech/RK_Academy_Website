@@ -4,7 +4,9 @@ import {
   getAllEnquiries,
   updateEnquiryStatus,
   deleteEnquiry,
+  notifySuperAdminsOfAdminChange,
   syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
 } from '@/lib/server/store';
 
 // Helper to check enquiry access
@@ -26,7 +28,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  await syncFromMongoDBIfNeeded();
+  await syncFromMongoDBIfNeeded(true);
   const enquiries = getAllEnquiries();
   return NextResponse.json({
     success: true,
@@ -44,6 +46,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { id, status, note } = body;
 
@@ -57,6 +60,15 @@ export async function PATCH(request: NextRequest) {
     if (!result.success) {
       return NextResponse.json({ success: false, error: 'Record not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Lead Status Updated',
+      message: `${auth.user!.name} (@${auth.user!.username}) updated "${result.enquiry?.fullName || id}" status to ${status}${note ? ' with note' : ''}`,
+      href: '/admin/enquiries',
+      module: 'Inquiries',
+    });
+
+    await waitForStorePersistence();
 
     return NextResponse.json({
       success: true,
@@ -85,6 +97,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
@@ -92,10 +105,20 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Inquiry ID is required.' }, { status: 400 });
     }
 
+    const existing = getAllEnquiries().find((e) => e.id === id);
     const ok = deleteEnquiry(id);
     if (!ok) {
       return NextResponse.json({ success: false, error: 'Inquiry not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Inquiry Deleted',
+      message: `${auth.user!.name} (@${auth.user!.username}) deleted inquiry "${existing?.fullName || id}"`,
+      href: '/admin/enquiries',
+      module: 'Inquiries',
+    });
+
+    await waitForStorePersistence();
 
     return NextResponse.json({ success: true, message: 'Inquiry deleted successfully.' });
   } catch (error) {

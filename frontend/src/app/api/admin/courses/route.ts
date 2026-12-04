@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getRequestSession } from '@/lib/server/auth';
 import {
   getAllCourses,
   createCourse,
   updateCourse,
   deleteCourse,
+  notifySuperAdminsOfAdminChange,
   syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
 } from '@/lib/server/store';
 
 // Helper to check courses access
@@ -27,7 +30,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  await syncFromMongoDBIfNeeded();
+  await syncFromMongoDBIfNeeded(true);
   const courses = getAllCourses();
   return NextResponse.json({ success: true, courses });
 }
@@ -40,6 +43,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const {
       title,
@@ -85,6 +89,18 @@ export async function POST(request: NextRequest) {
       active: active !== undefined ? Boolean(active) : true,
     });
 
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Course Created',
+      message: `${auth.user!.name} (@${auth.user!.username}) added course "${course.title}"`,
+      href: '/admin/courses',
+      module: 'Courses',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/');
+    revalidatePath('/ielts-courses');
+    revalidatePath('/ielts-courses/[slug]', 'page');
+
     return NextResponse.json({ success: true, message: 'Course created successfully.', course });
   } catch (err) {
     console.error('[Admin Course Create Error]:', err);
@@ -100,6 +116,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { id, ...updates } = body;
 
@@ -111,6 +128,18 @@ export async function PATCH(request: NextRequest) {
     if (!updated) {
       return NextResponse.json({ success: false, error: 'Course not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Course Updated',
+      message: `${auth.user!.name} (@${auth.user!.username}) updated course "${updated.title}"`,
+      href: '/admin/courses',
+      module: 'Courses',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/');
+    revalidatePath('/ielts-courses');
+    revalidatePath('/ielts-courses/[slug]', 'page');
 
     return NextResponse.json({ success: true, message: 'Course updated successfully.', course: updated });
   } catch (err) {
@@ -127,6 +156,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
@@ -134,10 +164,23 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Course ID is required.' }, { status: 400 });
     }
 
+    const existing = getAllCourses().find((c) => c.id === id || c.slug === id);
     const ok = deleteCourse(id);
     if (!ok) {
       return NextResponse.json({ success: false, error: 'Course not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Course Deleted',
+      message: `${auth.user!.name} (@${auth.user!.username}) deleted course "${existing?.title || id}"`,
+      href: '/admin/courses',
+      module: 'Courses',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/');
+    revalidatePath('/ielts-courses');
+    revalidatePath('/ielts-courses/[slug]', 'page');
 
     return NextResponse.json({ success: true, message: 'Course deleted successfully.' });
   } catch (err) {

@@ -28,9 +28,13 @@ interface StoredImage {
   provider?: 'r2' | 'local';
 }
 
+const MAX_STORAGE_MB = 100;
+const MAX_STORAGE_BYTES = MAX_STORAGE_MB * 1024 * 1024;
+
 export default function AdminMediaPage() {
   const [images, setImages] = useState<StoredImage[]>([]);
   const [r2Active, setR2Active] = useState(false);
+  const [storageLimitBytes, setStorageLimitBytes] = useState(MAX_STORAGE_BYTES);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -38,7 +42,6 @@ export default function AdminMediaPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [selectedPreview, setSelectedPreview] = useState<StoredImage | null>(null);
-  const [showR2Info, setShowR2Info] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -51,6 +54,9 @@ export default function AdminMediaPage() {
       if (res.ok && data.success) {
         setImages(data.images || []);
         setR2Active(Boolean(data.r2Active));
+        if (typeof data.storageLimitBytes === 'number') {
+          setStorageLimitBytes(data.storageLimitBytes);
+        }
       } else {
         setError(data.error || 'Failed to load media files.');
       }
@@ -71,6 +77,9 @@ export default function AdminMediaPage() {
         if (ok && data.success) {
           setImages(data.images || []);
           setR2Active(Boolean(data.r2Active));
+          if (typeof data.storageLimitBytes === 'number') {
+            setStorageLimitBytes(data.storageLimitBytes);
+          }
         } else {
           setError(data.error || 'Failed to load media files.');
         }
@@ -88,18 +97,57 @@ export default function AdminMediaPage() {
     };
   }, []);
 
+  const totalUsedBytes = images.reduce((acc, img) => acc + (img.size || 0), 0);
+  const remainingBytes = Math.max(0, storageLimitBytes - totalUsedBytes);
+  const totalSizeMB = (totalUsedBytes / (1024 * 1024)).toFixed(2);
+  const maxLimitMB = Math.round(storageLimitBytes / (1024 * 1024));
+  const remainingMB = (remainingBytes / (1024 * 1024)).toFixed(2);
+  const usagePercent = Math.min(100, (totalUsedBytes / storageLimitBytes) * 100);
+  const isStorageFull = remainingBytes <= 0;
+
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
 
-    setUploading(true);
     setError(null);
     setSuccessMsg(null);
 
+    const fileList = Array.from(files);
+    const batchTotalBytes = fileList.reduce((acc, f) => acc + (f.size || 0), 0);
+
+    // Pre-validate 100 MB maximum total storage quota
+    if (isStorageFull) {
+      setError(
+        `Storage limit reached (${maxLimitMB} MB max). Please delete unused images to free up space before uploading.`
+      );
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    if (totalUsedBytes + batchTotalBytes > storageLimitBytes) {
+      const selectedMB = (batchTotalBytes / (1024 * 1024)).toFixed(2);
+      setError(
+        `Storage limit exceeded: Selected file${fileList.length > 1 ? 's' : ''} (${selectedMB} MB) would exceed the ${maxLimitMB} MB maximum total storage limit. Currently using ${totalSizeMB} MB (${remainingMB} MB remaining). Please delete old images first.`
+      );
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setUploading(true);
+
     let successCount = 0;
     let failedCount = 0;
+    let lastErrorMessage: string | null = null;
+    let runningUsedBytes = totalUsedBytes;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    for (let i = 0; i < fileList.length; i++) {
+      const file = fileList[i];
+
+      if (runningUsedBytes + file.size > storageLimitBytes) {
+        failedCount++;
+        lastErrorMessage = `Storage limit exceeded (${maxLimitMB} MB max). Delete old images to free up space.`;
+        break;
+      }
+
       const formData = new FormData();
       formData.append('file', file);
 
@@ -111,8 +159,13 @@ export default function AdminMediaPage() {
         const data = await res.json();
         if (res.ok && data.success) {
           successCount++;
+          runningUsedBytes += file.size;
         } else {
           failedCount++;
+          lastErrorMessage = data.error || lastErrorMessage;
+          if (data.code === 'STORAGE_LIMIT_EXCEEDED') {
+            break;
+          }
         }
       } catch (err) {
         console.error('Upload file error:', err);
@@ -130,7 +183,10 @@ export default function AdminMediaPage() {
       fetchImages();
     }
     if (failedCount > 0) {
-      setError(`Failed to upload ${failedCount} file${failedCount > 1 ? 's' : ''}. Please check file type and size (max 10MB).`);
+      setError(
+        lastErrorMessage ||
+          `Failed to upload ${failedCount} file${failedCount > 1 ? 's' : ''}. Please check file type and size (max 10MB per file, ${maxLimitMB}MB total).`
+      );
     }
   };
 
@@ -192,11 +248,6 @@ export default function AdminMediaPage() {
     img.filename.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const totalSizeMB = (
-    images.reduce((acc, img) => acc + (img.size || 0), 0) /
-    (1024 * 1024)
-  ).toFixed(2);
-
   return (
     <div className="space-y-6">
       {/* HEADER SECTION */}
@@ -250,13 +301,19 @@ export default function AdminMediaPage() {
 
           <button
             onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="px-4 py-2.5 bg-[#0098DA] hover:bg-[#0086c2] text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            disabled={uploading || isStorageFull}
+            title={isStorageFull ? `Storage limit reached (${maxLimitMB} MB max)` : 'Upload Images'}
+            className="px-4 py-2.5 bg-[#0098DA] hover:bg-[#0086c2] text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {uploading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Uploading...</span>
+              </>
+            ) : isStorageFull ? (
+              <>
+                <AlertCircle className="w-4 h-4" />
+                <span>Storage Full ({maxLimitMB} MB)</span>
               </>
             ) : (
               <>
@@ -289,25 +346,45 @@ export default function AdminMediaPage() {
 
       {/* DRAG & DROP UPLOAD BANNER */}
       <div
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center cursor-pointer transition-all ${
-          isDragging
-            ? 'border-[#0098DA] bg-sky-50/70 scale-[1.01]'
-            : 'border-slate-200 bg-white hover:border-[#0098DA]/60 hover:bg-slate-50/50 shadow-xs'
+        onDragOver={isStorageFull ? undefined : handleDragOver}
+        onDragLeave={isStorageFull ? undefined : handleDragLeave}
+        onDrop={isStorageFull ? undefined : handleDrop}
+        onClick={() => {
+          if (isStorageFull) {
+            setError(
+              `Storage limit reached (${maxLimitMB} MB max). Please delete unused images to free up space.`
+            );
+            return;
+          }
+          fileInputRef.current?.click();
+        }}
+        className={`border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center transition-all ${
+          isStorageFull
+            ? 'border-rose-200 bg-rose-50/40 cursor-not-allowed'
+            : isDragging
+              ? 'border-[#0098DA] bg-sky-50/70 scale-[1.01] cursor-pointer'
+              : 'border-slate-200 bg-white hover:border-[#0098DA]/60 hover:bg-slate-50/50 shadow-xs cursor-pointer'
         }`}
       >
         <div className="max-w-md mx-auto flex flex-col items-center">
-          <div className="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0098DA] mb-3 shadow-2xs">
-            <UploadCloud className="w-6 h-6" />
+          <div
+            className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-3 shadow-2xs ${
+              isStorageFull
+                ? 'bg-rose-50 border-rose-200 text-rose-600'
+                : 'bg-sky-50 border-sky-100 text-[#0098DA]'
+            }`}
+          >
+            {isStorageFull ? <AlertCircle className="w-6 h-6" /> : <UploadCloud className="w-6 h-6" />}
           </div>
-          <h3 className="text-sm font-bold text-[#062343]">
-            Drop files here or click to browse
+          <h3 className={`text-sm font-bold ${isStorageFull ? 'text-rose-700' : 'text-[#062343]'}`}>
+            {isStorageFull
+              ? `Storage limit reached (${maxLimitMB} MB / ${maxLimitMB} MB)`
+              : 'Drop files here or click to browse'}
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Supports JPG, PNG, WebP, GIF, SVG. Max file size: 10MB per image.
+            {isStorageFull
+              ? 'Delete unused images below to free up storage before uploading new files.'
+              : `Supports JPG, PNG, WebP, GIF, SVG. Max 10MB per image · ${maxLimitMB}MB total storage limit.`}
           </p>
           {r2Active ? (
             <span className="mt-3 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
@@ -322,18 +399,51 @@ export default function AdminMediaPage() {
       </div>
 
       {/* FILTER & STATS BAR */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-4 text-xs font-bold text-slate-700">
-          <div>
-            Total Images: <strong className="text-[#0098DA]">{images.length}</strong>
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 flex-1">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700">
+            <div>
+              Total Images: <strong className="text-[#0098DA]">{images.length}</strong>
+            </div>
+            <div className="text-slate-300">|</div>
+            <div>
+              Storage Used:{' '}
+              <strong
+                className={
+                  usagePercent >= 95
+                    ? 'text-rose-600'
+                    : usagePercent >= 80
+                      ? 'text-amber-600'
+                      : 'text-slate-900'
+                }
+              >
+                {totalSizeMB} MB
+              </strong>{' '}
+              <span className="text-slate-400 font-semibold">/ {maxLimitMB} MB</span>
+            </div>
           </div>
-          <div className="text-slate-300">|</div>
-          <div>
-            Storage Used: <strong className="text-slate-900">{totalSizeMB} MB</strong>
+
+          {/* 100 MB Storage Quota Progress Bar */}
+          <div className="flex items-center gap-2.5 min-w-[180px] sm:max-w-[260px] flex-1">
+            <div className="h-2 flex-1 rounded-full bg-slate-100 overflow-hidden border border-slate-200/70">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  usagePercent >= 95
+                    ? 'bg-rose-500'
+                    : usagePercent >= 80
+                      ? 'bg-amber-500'
+                      : 'bg-[#0098DA]'
+                }`}
+                style={{ width: `${Math.max(usagePercent, totalUsedBytes > 0 ? 2 : 0)}%` }}
+              />
+            </div>
+            <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+              {remainingMB} MB left
+            </span>
           </div>
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full lg:w-72 shrink-0">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -448,64 +558,6 @@ export default function AdminMediaPage() {
           ))}
         </div>
       )}
-
-      {/* CLOUDFLARE R2 SWAP ARCHITECTURE INFORMATION */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <button
-          onClick={() => setShowR2Info(!showR2Info)}
-          className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0098DA]">
-              <Cloud className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-xs sm:text-sm font-bold text-[#062343]">
-                {r2Active ? 'Cloudflare R2 Cloud Storage Active' : 'Cloudflare R2 Cloud Storage Setup'}
-              </h4>
-              <p className="text-[11px] text-slate-400">
-                {r2Active
-                  ? 'Current status: Connected to Cloudflare R2 bucket. All new uploads go straight to the cloud.'
-                  : 'Current status: Connected to Local Filesystem. Learn how to connect Cloudflare R2 bucket.'}
-              </p>
-            </div>
-          </div>
-          {showR2Info ? (
-            <ChevronUp className="w-4 h-4 text-slate-400" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-slate-400" />
-          )}
-        </button>
-
-        {showR2Info && (
-          <div className="p-5 border-t border-slate-100 bg-slate-50/50 space-y-3 text-xs text-slate-600 leading-relaxed">
-            <p>
-              Your media system is completely modular! Currently, images are saved directly in{' '}
-              <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800 font-mono">
-                frontend/public/images/uploads/
-              </code>{' '}
-              and instantly served on the site.
-            </p>
-            <p>
-              When you are ready to connect <strong>Cloudflare R2</strong>, simply add these environment variables to{' '}
-              <code className="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-800 font-mono">
-                frontend/.env.local
-              </code>
-              :
-            </p>
-            <pre className="p-3 bg-[#062343] text-sky-200 rounded-xl font-mono text-[11px] overflow-x-auto">
-{`R2_ACCOUNT_ID=your_cloudflare_account_id
-R2_ACCESS_KEY_ID=your_r2_access_key_id
-R2_SECRET_ACCESS_KEY=your_r2_secret_access_key
-R2_BUCKET_NAME=rk-academy-media
-R2_PUBLIC_URL=https://media.rkacademy.lk`}
-            </pre>
-            <p className="text-[11px] text-slate-500">
-              Zero changes will be needed to the UI or forms—all uploaded URLs will seamlessly point to your Cloudflare R2 custom domain or CDN!
-            </p>
-          </div>
-        )}
-      </div>
 
       {/* FULL-SIZE PREVIEW MODAL */}
       {selectedPreview && (

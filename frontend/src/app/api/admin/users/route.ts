@@ -5,9 +5,9 @@ import {
   createAdminUser,
   updateAdminUser,
   deleteAdminUser,
-  getAcademySettings,
-  updateAcademySettings,
+  notifySuperAdminsOfAdminChange,
   syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
 } from '@/lib/server/store';
 
 // Helper to ensure only Super Admin can access this route
@@ -29,15 +29,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  await syncFromMongoDBIfNeeded();
+  await syncFromMongoDBIfNeeded(true);
   const users = getAllUsers();
-  const settings = getAcademySettings();
 
   return NextResponse.json({
     success: true,
     users,
     totalAdmins: users.length,
-    maxAdminsLimit: settings.maxAdmins || 5,
+    maxAdminsLimit: 4,
   });
 }
 
@@ -49,6 +48,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { username, name, password, role, permissions } = body;
 
@@ -77,6 +77,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: result.error }, { status: 400 });
     }
 
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Admin Account Created',
+      message: `${auth.user!.name} (@${auth.user!.username}) created admin account @${result.user?.username}`,
+      href: '/admin/admins',
+      module: 'Admins',
+    });
+
+    await waitForStorePersistence();
+
     return NextResponse.json({
       success: true,
       message: 'Admin account created successfully.',
@@ -96,17 +105,16 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { id, maxAdminsLimit, ...updates } = body;
 
-    // If updating the max admin limit (Quantity Control)
-    if (typeof maxAdminsLimit === 'number' && maxAdminsLimit > 0) {
-      updateAcademySettings({ maxAdmins: maxAdminsLimit });
-      return NextResponse.json({
-        success: true,
-        message: `Admin quantity limit updated to ${maxAdminsLimit}.`,
-        maxAdminsLimit,
-      });
+    // Admin limit is strictly fixed at 4 accounts and cannot be changed
+    if (typeof maxAdminsLimit === 'number') {
+      return NextResponse.json(
+        { success: false, error: 'Admin limit is fixed at 4 accounts and cannot be increased.' },
+        { status: 403 }
+      );
     }
 
     if (!id) {
@@ -118,9 +126,18 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: result.error }, { status: 400 });
     }
 
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: updates.password ? 'Admin Password Updated' : 'Admin Account Updated',
+      message: `${auth.user!.name} (@${auth.user!.username}) updated @${result.user?.username}`,
+      href: '/admin/admins',
+      module: 'Admins',
+    });
+
+    await waitForStorePersistence();
+
     return NextResponse.json({
       success: true,
-      message: 'User details & permissions updated.',
+      message: updates.password ? 'Password updated successfully.' : 'User details & permissions updated.',
       user: result.user,
     });
   } catch (error) {
@@ -137,6 +154,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
@@ -144,10 +162,20 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'User ID is required.' }, { status: 400 });
     }
 
+    const target = getAllUsers().find((u) => u.id === id);
     const result = deleteAdminUser(id);
     if (!result.success) {
       return NextResponse.json({ success: false, error: result.error }, { status: 400 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Admin Account Deleted',
+      message: `${auth.user!.name} (@${auth.user!.username}) deleted admin account @${target?.username || id}`,
+      href: '/admin/admins',
+      module: 'Admins',
+    });
+
+    await waitForStorePersistence();
 
     return NextResponse.json({
       success: true,

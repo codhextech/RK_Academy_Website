@@ -10,6 +10,17 @@ export interface StoredImage {
   provider?: 'r2' | 'local';
 }
 
+export const MAX_TOTAL_STORAGE_MB = 100;
+export const MAX_TOTAL_STORAGE_BYTES = MAX_TOTAL_STORAGE_MB * 1024 * 1024;
+export const MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024;
+
+export interface StorageUsageSummary {
+  totalBytes: number;
+  maxBytes: number;
+  remainingBytes: number;
+  imageCount: number;
+}
+
 const UPLOAD_DIR = path.join(process.cwd(), 'public', 'images', 'uploads');
 
 // Check if Cloudflare R2 is configured via environment variables
@@ -212,4 +223,20 @@ export async function deleteUploadedFile(filename: string): Promise<boolean> {
   }
 
   return deleted;
+}
+
+// Compute current total storage usage across all uploaded images
+export async function getTotalStorageUsage(
+  existingFiles?: StoredImage[]
+): Promise<StorageUsageSummary> {
+  const files = existingFiles ?? (await listUploadedFiles());
+  const totalBytes = files.reduce((acc, img) => acc + (img.size || 0), 0);
+  const remainingBytes = Math.max(0, MAX_TOTAL_STORAGE_BYTES - totalBytes);
+
+  return {
+    totalBytes,
+    maxBytes: MAX_TOTAL_STORAGE_BYTES,
+    remainingBytes,
+    imageCount: files.length,
+  };
 }

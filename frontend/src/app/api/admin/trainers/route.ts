@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getRequestSession } from '@/lib/server/auth';
 import { R2_MEDIA } from '@/lib/constants';
 import {
@@ -6,7 +7,9 @@ import {
   createTrainer,
   updateTrainer,
   deleteTrainer,
+  notifySuperAdminsOfAdminChange,
   syncFromMongoDBIfNeeded,
+  waitForStorePersistence,
 } from '@/lib/server/store';
 
 // Helper to check trainers access
@@ -28,7 +31,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  await syncFromMongoDBIfNeeded();
+  await syncFromMongoDBIfNeeded(true);
   const trainers = getAllTrainers();
   return NextResponse.json({ success: true, trainers });
 }
@@ -41,6 +44,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { name, role, badge, image, organizationOrUniversity, qualifications, specialties, active } = body;
 
@@ -67,6 +71,16 @@ export async function POST(request: NextRequest) {
       active: active !== undefined ? Boolean(active) : true,
     });
 
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Trainer Added',
+      message: `${auth.user!.name} (@${auth.user!.username}) added faculty member "${trainer.name}"`,
+      href: '/admin/trainers',
+      module: 'Trainers',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/trainers');
+
     return NextResponse.json({ success: true, message: 'Trainer added successfully.', trainer });
   } catch (err) {
     console.error('[Admin Trainer Create Error]:', err);
@@ -82,6 +96,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const body = await request.json();
     const { id, qualifications, specialties, ...updates } = body;
 
@@ -90,6 +105,9 @@ export async function PATCH(request: NextRequest) {
     }
 
     const updatePayload: Record<string, unknown> = { ...updates };
+    if (updates.active !== undefined) {
+      updatePayload.active = Boolean(updates.active);
+    }
     if (qualifications !== undefined) {
       updatePayload.qualifications = Array.isArray(qualifications)
         ? qualifications
@@ -106,6 +124,16 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Trainer not found.' }, { status: 404 });
     }
 
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Trainer Updated',
+      message: `${auth.user!.name} (@${auth.user!.username}) updated faculty profile "${updated.name}"`,
+      href: '/admin/trainers',
+      module: 'Trainers',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/trainers');
+
     return NextResponse.json({ success: true, message: 'Trainer updated successfully.', trainer: updated });
   } catch (err) {
     console.error('[Admin Trainer Update Error]:', err);
@@ -121,6 +149,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    await syncFromMongoDBIfNeeded(true);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
@@ -128,10 +157,21 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Trainer ID is required.' }, { status: 400 });
     }
 
+    const existing = getAllTrainers().find((t) => t.id === id);
     const ok = deleteTrainer(id);
     if (!ok) {
       return NextResponse.json({ success: false, error: 'Trainer not found.' }, { status: 404 });
     }
+
+    notifySuperAdminsOfAdminChange(auth.user!, {
+      title: 'Trainer Removed',
+      message: `${auth.user!.name} (@${auth.user!.username}) removed faculty member "${existing?.name || id}"`,
+      href: '/admin/trainers',
+      module: 'Trainers',
+    });
+
+    await waitForStorePersistence();
+    revalidatePath('/trainers');
 
     return NextResponse.json({ success: true, message: 'Trainer deleted successfully.' });
   } catch (err) {

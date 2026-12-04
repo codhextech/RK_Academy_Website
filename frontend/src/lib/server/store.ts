@@ -36,8 +36,10 @@ export interface AdminUser {
   updatedAt: string;
 }
 
+export const MAX_ADMIN_ACCOUNTS = 4;
+
 export interface AcademySettings {
-  maxAdmins: number; // Super Admin controls total admin quantity limit
+  maxAdmins: number; // Fixed maximum admin account limit (4)
   academyName: string;
   tagline: string;
   phone: string;      // Combined display (e.g. 074 0224 355 / 076 744 5019)
@@ -150,6 +152,21 @@ export interface AdminBlog {
   updatedAt: string;
 }
 
+export interface AdminNotification {
+  id: string;
+  type: 'enrollment' | 'admin_change';
+  audience: 'all_admins' | 'superadmin_only';
+  title: string;
+  message: string;
+  href: string;
+  actorId?: string;
+  actorName?: string;
+  actorUsername?: string;
+  module?: string;
+  readBy: string[];
+  createdAt: string;
+}
+
 export interface StoreData {
   users: AdminUser[];
   settings: AcademySettings;
@@ -160,6 +177,7 @@ export interface StoreData {
   examResults?: ExamResultItem[];
   events?: AcademyEventItem[];
   stories?: StudentStoryItem[];
+  notifications?: AdminNotification[];
 }
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -273,7 +291,7 @@ function getInitialStore(): StoreData {
       },
     ],
     settings: {
-      maxAdmins: 5,
+      maxAdmins: MAX_ADMIN_ACCOUNTS,
       academyName: 'RK International Language Academy',
       tagline: 'The Way of Success - IELTS & English Academy',
       phone: '074 0224 355 / 076 744 5019',
@@ -553,6 +571,10 @@ export function getStore(): StoreData {
       parsed.stories = [...INITIAL_STUDENT_STORIES];
       needsSave = true;
     }
+    if (!Array.isArray(parsed.notifications)) {
+      parsed.notifications = [];
+      needsSave = true;
+    }
 
     if (needsSave) {
       fs.writeFileSync(STORE_PATH, JSON.stringify(parsed, null, 2), 'utf8');
@@ -584,68 +606,92 @@ function stripMongoIds<T extends object>(docs: T[]): T[] {
   return docs.map((d) => stripMongoDoc(d));
 }
 
-async function syncStoreToMongoDB(store: StoreData) {
+export type StoreCollectionKey =
+  | 'settings'
+  | 'courses'
+  | 'trainers'
+  | 'blogs'
+  | 'users'
+  | 'enquiries'
+  | 'examResults'
+  | 'events'
+  | 'stories'
+  | 'notifications';
+
+async function syncStoreToMongoDB(store: StoreData, onlyCollection?: StoreCollectionKey) {
   try {
     const mongooseInstance = await connectToDatabase();
     if (!mongooseInstance || !mongooseInstance.connection?.db) return;
     const db = mongooseInstance.connection.db;
 
-    if (store.settings) {
-      await db.collection('settings').replaceOne({}, { ...stripMongoDoc(store.settings), updatedAt: new Date().toISOString() }, { upsert: true });
+    const shouldSync = (key: StoreCollectionKey) => !onlyCollection || onlyCollection === key;
+    const tasks: Promise<unknown>[] = [];
+
+    if (shouldSync('settings') && store.settings) {
+      tasks.push(
+        db.collection('settings').replaceOne(
+          {},
+          { ...stripMongoDoc(store.settings), updatedAt: new Date().toISOString() },
+          { upsert: true }
+        )
+      );
     }
-    if (store.courses && store.courses.length > 0) {
-      const col = db.collection('courses');
+
+    const syncArrayCollection = async <T extends object>(collectionName: string, items: T[] | undefined) => {
+      if (!items) return;
+      const col = db.collection(collectionName);
       await col.deleteMany({});
-      await col.insertMany(stripMongoIds(store.courses));
-    }
-    if (store.trainers && store.trainers.length > 0) {
-      const col = db.collection('trainers');
-      await col.deleteMany({});
-      await col.insertMany(stripMongoIds(store.trainers));
-    }
-    if (store.blogs && store.blogs.length > 0) {
-      const col = db.collection('blogs');
-      await col.deleteMany({});
-      await col.insertMany(stripMongoIds(store.blogs));
-    }
-    if (store.users && store.users.length > 0) {
-      const col = db.collection('users');
-      await col.deleteMany({});
-      await col.insertMany(stripMongoIds(store.users));
-    }
-    if (store.enquiries && store.enquiries.length > 0) {
-      const col = db.collection('enquiries');
-      await col.deleteMany({});
-      await col.insertMany(stripMongoIds(store.enquiries));
-    }
-    if (store.examResults) {
-      const col = db.collection('examresults');
-      await col.deleteMany({});
-      if (store.examResults.length > 0) {
-        await col.insertMany(stripMongoIds(store.examResults));
+      if (items.length > 0) {
+        await col.insertMany(stripMongoIds(items));
       }
+    };
+
+    if (shouldSync('courses')) {
+      tasks.push(syncArrayCollection('courses', store.courses));
     }
-    if (store.events) {
-      const col = db.collection('events');
-      await col.deleteMany({});
-      if (store.events.length > 0) {
-        await col.insertMany(stripMongoIds(store.events));
-      }
+    if (shouldSync('trainers')) {
+      tasks.push(syncArrayCollection('trainers', store.trainers));
     }
-    if (store.stories) {
-      const col = db.collection('stories');
-      await col.deleteMany({});
-      if (store.stories.length > 0) {
-        await col.insertMany(stripMongoIds(store.stories));
-      }
+    if (shouldSync('blogs')) {
+      tasks.push(syncArrayCollection('blogs', store.blogs));
     }
+    if (shouldSync('users')) {
+      tasks.push(syncArrayCollection('users', store.users));
+    }
+    if (shouldSync('enquiries')) {
+      tasks.push(syncArrayCollection('enquiries', store.enquiries));
+    }
+    if (shouldSync('examResults')) {
+      tasks.push(syncArrayCollection('examresults', store.examResults));
+    }
+    if (shouldSync('events')) {
+      tasks.push(syncArrayCollection('events', store.events));
+    }
+    if (shouldSync('stories')) {
+      tasks.push(syncArrayCollection('stories', store.stories));
+    }
+    if (shouldSync('notifications')) {
+      tasks.push(syncArrayCollection('notifications', store.notifications));
+    }
+
+    await Promise.all(tasks);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn('[Store] MongoDB async sync notice:', msg);
   }
 }
 
-export function saveStore(store: StoreData) {
+export async function waitForStorePersistence(): Promise<void> {
+  if (pendingWritePromise) {
+    try {
+      await pendingWritePromise;
+    } catch {
+      // Errors are logged inside syncStoreToMongoDB
+    }
+  }
+}
+
+export function saveStore(store: StoreData, onlyCollection?: StoreCollectionKey) {
   memoryStore = store;
   ensureDataDir();
   try {
@@ -653,12 +699,12 @@ export function saveStore(store: StoreData) {
   } catch (err) {
     console.error('[Store] Failed to persist store to file:', err);
   }
-  // Asynchronously sync to MongoDB Atlas without blocking responses
+  // Sync to MongoDB Atlas (callers in serverless routes should await waitForStorePersistence())
   lastMongoSyncTime = Date.now();
   const prevWrite = pendingWritePromise || Promise.resolve();
   const writeOp = prevWrite
     .catch(() => { })
-    .then(() => syncStoreToMongoDB(store))
+    .then(() => syncStoreToMongoDB(store, onlyCollection))
     .catch(() => { })
     .finally(() => {
       if (pendingWritePromise === writeOp) {
@@ -705,6 +751,7 @@ export async function syncFromMongoDBIfNeeded(force = false): Promise<StoreData>
         mongoExamResults,
         mongoEvents,
         mongoStories,
+        mongoNotifications,
       ] = await Promise.all([
         db.collection('settings').findOne({}),
         db.collection('courses').find({}).toArray(),
@@ -715,6 +762,7 @@ export async function syncFromMongoDBIfNeeded(force = false): Promise<StoreData>
         db.collection('examresults').find({}).toArray(),
         db.collection('events').find({}).toArray(),
         db.collection('stories').find({}).toArray(),
+        db.collection('notifications').find({}).toArray(),
       ]);
 
       const nextStore: StoreData = {
@@ -889,6 +937,13 @@ export async function syncFromMongoDBIfNeeded(force = false): Promise<StoreData>
         }
       }
 
+      if (mongoNotifications.length > 0) {
+        nextStore.notifications = (stripMongoIds(mongoNotifications) as unknown as AdminNotification[]).sort(
+          (a: AdminNotification, b: AdminNotification) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      }
+
       memoryStore = nextStore;
       lastMongoSyncTime = Date.now();
 
@@ -938,11 +993,11 @@ export function createAdminUser(userData: {
 }): { success: boolean; error?: string; user?: Omit<AdminUser, 'passwordHash'> } {
   const store = getStore();
 
-  const maxLimit = store.settings.maxAdmins || 5;
+  const maxLimit = MAX_ADMIN_ACCOUNTS;
   if (store.users.length >= maxLimit) {
     return {
       success: false,
-      error: `Admin quantity limit reached (${store.users.length}/${maxLimit}). Super Admin must increase the Admin Limit in Settings to add more.`,
+      error: `Maximum admin limit reached (${store.users.length}/${maxLimit}). Only ${maxLimit} admin accounts can be created.`,
     };
   }
 
@@ -975,7 +1030,7 @@ export function createAdminUser(userData: {
   };
 
   store.users.push(newUser);
-  saveStore(store);
+  saveStore(store, 'users');
 
   const { passwordHash, ...safeUser } = newUser;
   return { success: true, user: safeUser };
@@ -1005,8 +1060,12 @@ export function updateAdminUser(
   if (updates.name !== undefined) user.name = updates.name.trim();
   if (updates.role !== undefined) user.role = updates.role;
   if (updates.active !== undefined) user.active = updates.active;
-  if (updates.password && updates.password.trim().length >= 6) {
-    user.passwordHash = bcrypt.hashSync(updates.password.trim(), 10);
+  if (updates.password !== undefined) {
+    const trimmedPassword = updates.password.trim();
+    if (trimmedPassword.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters long.' };
+    }
+    user.passwordHash = bcrypt.hashSync(trimmedPassword, 10);
   }
 
   if (updates.permissions) {
@@ -1028,7 +1087,7 @@ export function updateAdminUser(
   }
 
   user.updatedAt = new Date().toISOString();
-  saveStore(store);
+  saveStore(store, 'users');
 
   const { passwordHash, ...safeUser } = user;
   return { success: true, user: safeUser };
@@ -1048,7 +1107,7 @@ export function deleteAdminUser(id: string): { success: boolean; error?: string 
   }
 
   store.users.splice(userIndex, 1);
-  saveStore(store);
+  saveStore(store, 'users');
   return { success: true };
 }
 
@@ -1077,7 +1136,7 @@ export function updateAcademySettings(updates: Partial<AcademySettings>): Academ
     phone2: p2,
     phone: updates.phone || `${p1} / ${p2}`,
   };
-  saveStore(store);
+  saveStore(store, 'settings');
   return store.settings;
 }
 
@@ -1100,7 +1159,7 @@ export function addEnquiry(item: Omit<InquiryItem, 'id' | 'createdAt' | 'notes' 
   };
 
   store.enquiries.unshift(newEnquiry);
-  saveStore(store);
+  saveStore(store, 'enquiries');
   return newEnquiry;
 }
 
@@ -1123,7 +1182,7 @@ export function updateEnquiryStatus(
     });
   }
 
-  saveStore(store);
+  saveStore(store, 'enquiries');
   return { success: true, enquiry: enq };
 }
 
@@ -1147,7 +1206,7 @@ export function updateEnquiryFull(
     });
   }
 
-  saveStore(store);
+  saveStore(store, 'enquiries');
   return { success: true, enquiry: enq };
 }
 
@@ -1156,7 +1215,7 @@ export function deleteEnquiry(id: string): boolean {
   const index = store.enquiries.findIndex((e) => e.id === id);
   if (index === -1) return false;
   store.enquiries.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'enquiries');
   return true;
 }
 
@@ -1246,7 +1305,7 @@ export function createCourse(data: Omit<AdminCourse, 'id' | 'updatedAt'>): Admin
   };
 
   store.courses.unshift(newCourse);
-  saveStore(store);
+  saveStore(store, 'courses');
   return newCourse;
 }
 
@@ -1263,7 +1322,7 @@ export function updateCourse(id: string, updates: Partial<AdminCourse>): AdminCo
     updatedAt: new Date().toISOString(),
   };
 
-  saveStore(store);
+  saveStore(store, 'courses');
   return store.courses[index];
 }
 
@@ -1275,7 +1334,7 @@ export function deleteCourse(id: string): boolean {
   if (index === -1) return false;
 
   store.courses.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'courses');
   return true;
 }
 
@@ -1299,7 +1358,7 @@ export function createTrainer(data: Omit<AdminTrainer, 'id' | 'updatedAt'>): Adm
   };
 
   store.trainers.push(newTrainer);
-  saveStore(store);
+  saveStore(store, 'trainers');
   return newTrainer;
 }
 
@@ -1316,7 +1375,7 @@ export function updateTrainer(id: string, updates: Partial<AdminTrainer>): Admin
     updatedAt: new Date().toISOString(),
   };
 
-  saveStore(store);
+  saveStore(store, 'trainers');
   return store.trainers[index];
 }
 
@@ -1328,7 +1387,7 @@ export function deleteTrainer(id: string): boolean {
   if (index === -1) return false;
 
   store.trainers.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'trainers');
   return true;
 }
 
@@ -1353,7 +1412,7 @@ export function createBlog(data: Omit<AdminBlog, 'updatedAt'>): AdminBlog {
   };
 
   store.blogs.unshift(newBlog);
-  saveStore(store);
+  saveStore(store, 'blogs');
   return newBlog;
 }
 
@@ -1370,7 +1429,7 @@ export function updateBlog(slug: string, updates: Partial<AdminBlog>): AdminBlog
     updatedAt: new Date().toISOString(),
   };
 
-  saveStore(store);
+  saveStore(store, 'blogs');
   return store.blogs[index];
 }
 
@@ -1382,7 +1441,7 @@ export function deleteBlog(slug: string): boolean {
   if (index === -1) return false;
 
   store.blogs.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'blogs');
   return true;
 }
 
@@ -1405,7 +1464,7 @@ export function addExamResult(data: Omit<ExamResultItem, 'id'>): ExamResultItem 
   };
 
   store.examResults.unshift(newItem);
-  saveStore(store);
+  saveStore(store, 'examResults');
   return newItem;
 }
 
@@ -1421,7 +1480,7 @@ export function updateExamResult(id: string, updates: Partial<ExamResultItem>): 
     ...updates,
   };
 
-  saveStore(store);
+  saveStore(store, 'examResults');
   return store.examResults[index];
 }
 
@@ -1433,7 +1492,7 @@ export function deleteExamResult(id: string): boolean {
   if (index === -1) return false;
 
   store.examResults.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'examResults');
   return true;
 }
 
@@ -1455,7 +1514,7 @@ export function addAcademyEvent(data: Omit<AcademyEventItem, 'id'>): AcademyEven
   };
 
   store.events.unshift(newItem);
-  saveStore(store);
+  saveStore(store, 'events');
   return newItem;
 }
 
@@ -1471,7 +1530,7 @@ export function updateAcademyEvent(id: string, updates: Partial<AcademyEventItem
     ...updates,
   };
 
-  saveStore(store);
+  saveStore(store, 'events');
   return store.events[index];
 }
 
@@ -1483,7 +1542,7 @@ export function deleteAcademyEvent(id: string): boolean {
   if (index === -1) return false;
 
   store.events.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'events');
   return true;
 }
 
@@ -1505,7 +1564,7 @@ export function addStudentStory(data: Omit<StudentStoryItem, 'id'>): StudentStor
   };
 
   store.stories.unshift(newItem);
-  saveStore(store);
+  saveStore(store, 'stories');
   return newItem;
 }
 
@@ -1521,7 +1580,7 @@ export function updateStudentStory(id: string, updates: Partial<StudentStoryItem
     ...updates,
   };
 
-  saveStore(store);
+  saveStore(store, 'stories');
   return store.stories[index];
 }
 
@@ -1533,6 +1592,129 @@ export function deleteStudentStory(id: string): boolean {
   if (index === -1) return false;
 
   store.stories.splice(index, 1);
-  saveStore(store);
+  saveStore(store, 'stories');
   return true;
+}
+
+// -------------------------------------------------------------
+// Admin Notifications Helpers
+// -------------------------------------------------------------
+const MAX_NOTIFICATIONS = 100;
+
+export function addNotification(
+  input: Omit<AdminNotification, 'id' | 'readBy' | 'createdAt'>
+): AdminNotification {
+  const store = getStore();
+  if (!Array.isArray(store.notifications)) {
+    store.notifications = [];
+  }
+
+  const notification: AdminNotification = {
+    ...input,
+    id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    readBy: [],
+    createdAt: new Date().toISOString(),
+  };
+
+  store.notifications.unshift(notification);
+  if (store.notifications.length > MAX_NOTIFICATIONS) {
+    store.notifications = store.notifications.slice(0, MAX_NOTIFICATIONS);
+  }
+
+  saveStore(store, 'notifications');
+  return notification;
+}
+
+export function notifyEnrollment(details: {
+  studentName: string;
+  course: string;
+  regNo?: string;
+  mode?: string;
+  isRegistration?: boolean;
+}): AdminNotification {
+  const isReg = Boolean(details.isRegistration);
+  const title = isReg ? 'New Student Enrollment' : 'New Student Inquiry';
+  const regPart = details.regNo ? ` (${details.regNo})` : '';
+  const modePart = details.mode ? ` · ${details.mode}` : '';
+  const message = `${details.studentName}${regPart} submitted for ${details.course}${modePart}`;
+
+  return addNotification({
+    type: 'enrollment',
+    audience: 'all_admins',
+    title,
+    message,
+    href: '/admin/enquiries',
+    module: 'Enrollment',
+  });
+}
+
+export function notifySuperAdminsOfAdminChange(
+  actor: Pick<AdminUser, 'id' | 'username' | 'name' | 'role'>,
+  details: { title: string; message: string; href: string; module: string }
+): AdminNotification {
+  return addNotification({
+    type: 'admin_change',
+    audience: 'superadmin_only',
+    title: details.title,
+    message: details.message,
+    href: details.href,
+    actorId: actor.id,
+    actorName: actor.name,
+    actorUsername: actor.username,
+    module: details.module,
+  });
+}
+
+export function getNotificationsForUser(
+  user: Pick<AdminUser, 'id' | 'role'>
+): (AdminNotification & { isRead: boolean })[] {
+  const store = getStore();
+  const list = Array.isArray(store.notifications) ? store.notifications : [];
+
+  return list
+    .filter((n: AdminNotification) => {
+      if (n.audience === 'all_admins') return true;
+      if (n.audience === 'superadmin_only') {
+        return user.role === 'superadmin' && n.actorId !== user.id;
+      }
+      return false;
+    })
+    .map((n: AdminNotification) => ({
+      ...n,
+      isRead: Array.isArray(n.readBy) && n.readBy.includes(user.id),
+    }));
+}
+
+export function markNotificationsRead(
+  user: Pick<AdminUser, 'id' | 'role'>,
+  notificationId?: string
+): number {
+  const store = getStore();
+  if (!Array.isArray(store.notifications)) {
+    store.notifications = [];
+  }
+
+  let changed = false;
+  for (const n of store.notifications) {
+    const isVisible =
+      n.audience === 'all_admins' ||
+      (n.audience === 'superadmin_only' && user.role === 'superadmin' && n.actorId !== user.id);
+
+    if (!isVisible) continue;
+    if (notificationId && n.id !== notificationId) continue;
+
+    if (!Array.isArray(n.readBy)) {
+      n.readBy = [];
+    }
+    if (!n.readBy.includes(user.id)) {
+      n.readBy.push(user.id);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    saveStore(store, 'notifications');
+  }
+
+  return getNotificationsForUser(user).filter((n) => !n.isRead).length;
 }

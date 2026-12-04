@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { R2_MEDIA } from '@/lib/constants';
+import AdminNotificationsBell from '@/components/admin/AdminNotificationsBell';
 import {
   LayoutDashboard,
   Users,
@@ -187,13 +188,16 @@ export default function AdminShell({ children }: AdminShellProps) {
             Portal
           </span>
         </div>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 text-slate-600 hover:text-slate-900 rounded-lg bg-slate-100 border border-slate-200"
-          aria-label="Toggle Navigation"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {user && <AdminNotificationsBell role={user.role} />}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 text-slate-600 hover:text-slate-900 rounded-lg bg-slate-100 border border-slate-200"
+            aria-label="Toggle Navigation"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* SIDEBAR (Desktop + Mobile slideout) - Light White Theme with Logo Colors */}
@@ -328,6 +332,7 @@ export default function AdminShell({ children }: AdminShellProps) {
           </div>
 
           <div className="flex items-center gap-3">
+            {user && <AdminNotificationsBell role={user.role} />}
             <div className="flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs text-slate-700">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Signed in: <strong className="text-[#062343]">@{user?.username}</strong></span>

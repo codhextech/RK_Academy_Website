@@ -42,7 +42,7 @@ export default function PteDualTrackSection({
           Which PTE Test Do You Need?
         </h2>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Pearson offers <strong>3 official PTE tracks</strong> — choose between <strong>PTE Academic</strong> (university study &amp; skilled migration), <strong>PTE General</strong> (everyday &amp; workplace CEFR A1–C2 certification), and <strong>PTE Core</strong> (Canadian Permanent Residency).
+          Pearson offers <strong>3 official PTE tracks</strong> - choose between <strong>PTE Academic</strong> (university study &amp; skilled migration), <strong>PTE General</strong> (everyday &amp; workplace CEFR A1–C2 certification), and <strong>PTE Core</strong> (Canadian Permanent Residency).
         </p>
       </div>
 
@@ -255,7 +255,7 @@ export default function PteDualTrackSection({
                 <span>Part 2: Spoken Interview (Real-Life Communication)</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                A communicative speaking session covering sustained monologue, picture discussion, and interactive role-play with an examiner — ideal for building real fluency.
+                A communicative speaking session covering sustained monologue, picture discussion, and interactive role-play with an examiner - ideal for building real fluency.
               </p>
             </div>
           </div>

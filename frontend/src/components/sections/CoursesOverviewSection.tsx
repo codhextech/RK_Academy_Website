@@ -117,7 +117,7 @@ export default function CoursesOverviewSection({
     });
   };
 
-  // Default auto-scroll loop (every 4 seconds) — pauses only when hovered or touched
+  // Default auto-scroll loop (every 4 seconds) - pauses only when hovered or touched
   useEffect(() => {
     if (isPaused) {
       if (timerRef.current) clearInterval(timerRef.current);

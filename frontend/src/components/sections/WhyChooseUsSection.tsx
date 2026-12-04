@@ -49,7 +49,7 @@ export default function WhyChooseUsSection() {
     },
     {
       title: 'Flexible Schedules',
-      desc: 'Classes designed to fit your busy lifestyle—offered both online and offline (weekdays and weekends).',
+      desc: 'Classes designed to fit your busy lifestyle-offered both online and offline (weekdays and weekends).',
       icon: Calendar,
     },
     {

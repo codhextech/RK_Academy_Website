@@ -4,7 +4,7 @@
       "id": "user_superadmin_01",
       "username": "superadmin",
       "name": "Academy Director (Super Admin)",
-      "passwordHash": "$2b$10$r8OQ9noOdnyxd5ANYyx10eDejoBAROdoVELuNh3zT5s8oMAXWwEcO",
+      "passwordHash": "$2b$10$NL3VmRY5PTEMVBooAmeG3.ukYkYcwofdA8G0h5.Psow7/PKUl3Bp.",
       "role": "superadmin",
       "permissions": {
         "enquiries": true,
@@ -15,7 +15,7 @@
       },
       "active": true,
       "createdAt": "2026-11-06T08:21:43.156Z",
-      "updatedAt": "2026-11-06T08:21:43.156Z"
+      "updatedAt": "2026-12-04T06:24:55.330Z"
     },
     {
       "id": "user_staff_01",
@@ -27,12 +27,12 @@
         "enquiries": true,
         "courses": false,
         "blog": false,
-        "settings": false,
+        "settings": true,
         "testimonials": false
       },
       "active": true,
       "createdAt": "2026-11-06T08:21:43.383Z",
-      "updatedAt": "2026-11-06T08:21:43.383Z"
+      "updatedAt": "2026-12-04T06:06:12.530Z"
     }
   ],
   "settings": {
@@ -66,84 +66,6 @@
       "status": "contacted",
       "notes": [],
       "createdAt": "2026-11-06T06:21:43.383Z"
-    },
-    {
-      "id": "enq_02",
-      "type": "contact",
-      "fullName": "Tharshi Sivanathan",
-      "phone": "076 9876543",
-      "whatsapp": "94769876543",
-      "email": "tharshi99@gmail.com",
-      "coursePreference": "PTE Academic Fast-Track",
-      "preferredMode": "online",
-      "message": "Need urgent 1-on-1 coaching for Australia visa application.",
-      "status": "contacted",
-      "notes": [
-        {
-          "id": "note_1",
-          "text": "Called student. Explained online schedule. Sent syllabus on WhatsApp.",
-          "author": "staff",
-          "createdAt": "2026-11-05T08:21:43.383Z"
-        }
-      ],
-      "createdAt": "2026-11-05T06:21:43.383Z"
-    },
-    {
-      "id": "enq_03",
-      "type": "quick-lead",
-      "fullName": "Aravind Kumar",
-      "phone": "074 4455667",
-      "whatsapp": "94744455667",
-      "coursePreference": "Basic Diploma in English",
-      "preferredMode": "offline",
-      "message": "Interested in physical classes in Kilinochchi.",
-      "status": "enrolled",
-      "notes": [
-        {
-          "id": "note_2",
-          "text": "Enrolled in Batch 14. Registration fee paid.",
-          "author": "superadmin",
-          "createdAt": "2026-11-04T08:21:43.383Z"
-        }
-      ],
-      "createdAt": "2026-11-04T06:21:43.383Z"
-    },
-    {
-      "regNo": "RK-2026-1088",
-      "city": "Kilinochchi",
-      "courseCategory": "English",
-      "coursePreference": "IELTS & UKVI (Academic & General Training)",
-      "createdAt": "2026-11-07T13:44:15.910Z",
-      "details": "Targeting IELTS Academic Band 7.5 for UK Master of Science admission in September.",
-      "dob": "2001-08-14",
-      "duration": "8 Weeks (60+ Hours)",
-      "email": "kandeeban.r@gmail.com",
-      "firstName": "Kandeeban",
-      "fullName": "Kandeeban Rajaratnam",
-      "id": "enq_1794059055907",
-      "lastName": "Rajaratnam",
-      "notes": [
-        {
-          "id": "note_1794059055907",
-          "text": "Official registration form submitted. Assigned Registration No: RK-2026-1088.",
-          "author": "System",
-          "createdAt": "2026-11-07T13:44:15.907Z"
-        }
-      ],
-      "paymentMethod": "Cash",
-      "phone": "077 123 4567",
-      "preferredMode": "offline",
-      "referral": "Friends",
-      "signature": "Kandeeban Rajaratnam",
-      "signatureDate": "2026-11-07",
-      "stateProvince": "Northern Province",
-      "status": "new",
-      "streetAddress": "No 12, Kandy Road, Paranthan",
-      "termsAccepted": true,
-      "totalFee": "45,000 LKR",
-      "type": "register",
-      "whatsapp": "94771234567",
-      "zipCode": "44000"
     }
   ],
   "courses": [
@@ -275,7 +197,7 @@
       "active": true,
       "updatedAt": "2026-12-03T11:34:18.682Z",
       "image": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/course-pte-academic-branded.webp",
-      "longDescription": "Pearson Test of English (PTE) offers three official certification pathways depending on your academic, immigration, or career goals. At RK International Language Academy, our specialized curriculum and dedicated computer lab in Kilinochchi provide end-to-end training across all three official tracks:\n\n• Track 1: PTE Academic — 100% computer-delivered AI-scored test (results in 48 hours) designed for university admissions, professional registration, and skilled migration visas in Australia, New Zealand, the United Kingdom, and Canada.\n\n• Track 2: PTE Core — The IRCC-approved general English computer test (Immigration, Refugees and Citizenship Canada) for Canadian Permanent Residency, Express Entry, Provincial Nominee Programs (PNP), and work permits.\n\n• Track 3: PTE General (Pearson English International Certificate) — Practical, scenario-based assessment across 6 CEFR levels (Foundation A1 to Level 5 C2) with lifetime certificate validity for schools, employers, and international career progression.",
+      "longDescription": "Pearson Test of English (PTE) offers three official certification pathways depending on your academic, immigration, or career goals. At RK International Language Academy, our specialized curriculum and dedicated computer lab in Kilinochchi provide end-to-end training across all three official tracks:\n\n• Track 1: PTE Academic - 100% computer-delivered AI-scored test (results in 48 hours) designed for university admissions, professional registration, and skilled migration visas in Australia, New Zealand, the United Kingdom, and Canada.\n\n• Track 2: PTE Core - The IRCC-approved general English computer test (Immigration, Refugees and Citizenship Canada) for Canadian Permanent Residency, Express Entry, Provincial Nominee Programs (PNP), and work permits.\n\n• Track 3: PTE General (Pearson English International Certificate) - Practical, scenario-based assessment across 6 CEFR levels (Foundation A1 to Level 5 C2) with lifetime certificate validity for schools, employers, and international career progression.",
       "admissionsStatus": "Now Enrolling",
       "campus": "A-9 Road, Kilinochchi",
       "curriculumHighlights": [
@@ -880,7 +802,7 @@
         "Exam Booking & Verification Assistance"
       ],
       "active": true,
-      "updatedAt": "2026-11-09T16:26:12.339Z"
+      "updatedAt": "2026-12-04T06:03:40.832Z"
     },
     {
       "id": "senior-lecturer-language",
@@ -1192,7 +1114,7 @@
     },
     {
       "id": "evt-05",
-      "title": "Student Recognition — Career Guidance Program",
+      "title": "Student Recognition - Career Guidance Program",
       "category": "Ceremony",
       "date": "February 2026",
       "location": "RK International Kilinochchi Campus",
@@ -1214,7 +1136,7 @@
     },
     {
       "id": "evt-02",
-      "title": "One-Day Career Guidance Workshop — Full Batch",
+      "title": "One-Day Career Guidance Workshop - Full Batch",
       "category": "Workshop",
       "date": "February 2026",
       "location": "RK International Kilinochchi Campus",
@@ -1421,7 +1343,7 @@
       "rating": 5,
       "avatar": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/kamshaliny-raju.jpg",
       "date": "October 2026",
-      "comment": "I am truly blessed to study under Teacher Kamshalini. To someone like me who didn't even know what English was, she taught me what English really is — I am forever indebted to her. Having such a dedicated teacher is a true gift, and I thank God for this opportunity. I wish to continue studying under Teacher Kamshalini in all my future courses.",
+      "comment": "I am truly blessed to study under Teacher Kamshalini. To someone like me who didn't even know what English was, she taught me what English really is - I am forever indebted to her. Having such a dedicated teacher is a true gift, and I thank God for this opportunity. I wish to continue studying under Teacher Kamshalini in all my future courses.",
       "originalTamil": "Kamshalini teacher ஆசிரியரிடம் நான் படிப்பதற்கு உண்மையிலேயே கொடுத்து வைத்திருக்கணும். English என்றால் என்னவென்று தெரியாத எனக்கு இதுதான் English என்று சொல்லி தந்த எனது ஆசிரியருக்கு என்றும் நான் கடமைப்பட்டிருக்கிறேன். இவ்வாறான ஆசிரியர் கிடைப்பது மிக மிக அந்த வரத்தை எனக்கு கொடுத்த இறைவனுக்கு நன்றி. இனிவரும் நாட்களிலும் Kamshalini ஆசிரியரிடம் நான் கல்வி கற்க விரும்புகிறேன்.",
       "handwrittenImage": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/feedback-01.jpg",
       "verified": true
@@ -1475,7 +1397,7 @@
       "rating": 5,
       "avatar": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/student-ketheeswaran-avatar.jpg",
       "date": "September 2026",
-      "comment": "You conducted many practice exams for us — some were simple and others were challenging. Please continue holding regular exams as it pushes us to master new skills and concepts. All the faculty members taught us with outstanding dedication.",
+      "comment": "You conducted many practice exams for us - some were simple and others were challenging. Please continue holding regular exams as it pushes us to master new skills and concepts. All the faculty members taught us with outstanding dedication.",
       "originalTamil": "நீங்கள் எங்களுக்கு பல பரீட்சைகள் நடாத்தினீர்கள். அவை இலகுவாகவும் சில கடினமாகவும் இருந்தது. நீங்கள் தொடர்ந்து பரீட்சை வையுங்கள் அது எங்களுக்கு புது விடயங்களை கற்றுக்கொள்வதற்கு உதவியாக இருக்கும். கற்பித்த அனைத்து ஆசிரியர்களும் சிறப்பாக கற்பித்தீர்கள்.",
       "handwrittenImage": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/feedback-09.jpg",
       "verified": true
@@ -1534,6 +1456,94 @@
       "comment": "In RK International Language Academy, the classes are very useful and I can understand every lesson through easy methods. Within a few days of joining the class, I learned more vocabulary and new concepts. Everything is comfortable to study. I prefer to study here for a long time. I am learning English and IT Diploma, and I trust I will be well educated after finishing my courses.",
       "handwrittenImage": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/feedback-06.jpg",
       "verified": true
+    }
+  ],
+  "notifications": [
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Admin Password Updated",
+      "message": "Academy Director (Super Admin) (@superadmin) updated @superadmin",
+      "href": "/admin/admins",
+      "actorId": "user_superadmin_01",
+      "actorName": "Academy Director (Super Admin)",
+      "actorUsername": "superadmin",
+      "module": "Admins",
+      "id": "notif_1796365495333_e6o8s",
+      "readBy": [],
+      "createdAt": "2026-12-04T06:24:55.333Z"
+    },
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Inquiry Deleted",
+      "message": "Academy Director (Super Admin) (@superadmin) deleted inquiry \"Tharshi Sivanathan\"",
+      "href": "/admin/enquiries",
+      "actorId": "user_superadmin_01",
+      "actorName": "Academy Director (Super Admin)",
+      "actorUsername": "superadmin",
+      "module": "Inquiries",
+      "id": "notif_1796365347284_7h6jb",
+      "readBy": [],
+      "createdAt": "2026-12-04T06:22:27.284Z"
+    },
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Inquiry Deleted",
+      "message": "Academy Director (Super Admin) (@superadmin) deleted inquiry \"Aravind Kumar\"",
+      "href": "/admin/enquiries",
+      "actorId": "user_superadmin_01",
+      "actorName": "Academy Director (Super Admin)",
+      "actorUsername": "superadmin",
+      "module": "Inquiries",
+      "id": "notif_1796365345180_vzcnh",
+      "readBy": [],
+      "createdAt": "2026-12-04T06:22:25.180Z"
+    },
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Inquiry Deleted",
+      "message": "Academy Director (Super Admin) (@superadmin) deleted inquiry \"Kandeeban Rajaratnam\"",
+      "href": "/admin/enquiries",
+      "actorId": "user_superadmin_01",
+      "actorName": "Academy Director (Super Admin)",
+      "actorUsername": "superadmin",
+      "module": "Inquiries",
+      "id": "notif_1796365339763_24ogq",
+      "readBy": [],
+      "createdAt": "2026-12-04T06:22:19.763Z"
+    },
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Inquiry Deleted",
+      "message": "Academy Director (Super Admin) (@superadmin) deleted inquiry \"CODHEX Technologies\"",
+      "href": "/admin/enquiries",
+      "actorId": "user_superadmin_01",
+      "actorName": "Academy Director (Super Admin)",
+      "actorUsername": "superadmin",
+      "module": "Inquiries",
+      "id": "notif_1796365335846_c3k0k",
+      "readBy": [],
+      "createdAt": "2026-12-04T06:22:15.846Z"
+    },
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Lead Status Updated",
+      "message": "Front Desk Counselor (@staff) updated \"Kandeeban Rajaratnam\" status to contacted",
+      "href": "/admin/enquiries",
+      "actorId": "user_staff_01",
+      "actorName": "Front Desk Counselor",
+      "actorUsername": "staff",
+      "module": "Inquiries",
+      "id": "notif_1796365300914_1kofc",
+      "readBy": [
+        "user_superadmin_01"
+      ],
+      "createdAt": "2026-12-04T06:21:40.914Z"
     }
   ]
 }

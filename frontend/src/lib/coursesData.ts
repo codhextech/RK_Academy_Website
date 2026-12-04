@@ -150,7 +150,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
     tipsForSuccess: [
       'Practice active listening daily with BBC 6-Minute English and TED Talks.',
       'Always summarize main features before writing specific numbers in Academic Task 1.',
-      'Speak smoothly without artificial pauses—fluency carries as much weight as vocabulary.',
+      'Speak smoothly without artificial pauses-fluency carries as much weight as vocabulary.',
       'Take at least 4 full timed mock exams prior to your official test date.',
     ],
   },
@@ -171,7 +171,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
     modes: 'Kilinochchi Computer Lab & Live Online',
     targetAudience: 'Candidates seeking fast results for study abroad and skilled migration (PTE Academic), everyday & career CEFR A1–C2 certification (PTE General), or Canadian Permanent Residency (IRCC-approved PTE Core / Express Entry).',
     description: 'Complete Pearson Test of English training covering PTE Academic (for university admissions & Australia/UK/NZ migration), PTE General (Pearson English International Certificate across CEFR A1–C2), and PTE Core (IRCC-approved for Canada PR & Express Entry).',
-    longDescription: 'Pearson Test of English (PTE) offers three official certification pathways depending on your academic, career, or immigration goals. At RK International Language Academy, our specialized curriculum and dedicated computer lab in Kilinochchi provide end-to-end training across all three official tracks:\n\n• Track 1: PTE Academic — 100% computer-delivered AI-scored test (results in 48 hours) designed for university admissions, professional registration, and skilled migration visas in Australia, New Zealand, the United Kingdom, and Canada (SDS).\n\n• Track 2: PTE General (Pearson English International Certificate) — Practical, scenario-based assessment across 6 CEFR levels (Foundation A1 to Level 5 C2) with lifetime certificate validity for schools, employers, and international career progression.\n\n• Track 3: PTE Core — The IRCC-approved general English computer test (Immigration, Refugees and Citizenship Canada) for Canadian Permanent Residency, Express Entry, Provincial Nominee Programs (PNP), and work permits.',
+    longDescription: 'Pearson Test of English (PTE) offers three official certification pathways depending on your academic, career, or immigration goals. At RK International Language Academy, our specialized curriculum and dedicated computer lab in Kilinochchi provide end-to-end training across all three official tracks:\n\n• Track 1: PTE Academic - 100% computer-delivered AI-scored test (results in 48 hours) designed for university admissions, professional registration, and skilled migration visas in Australia, New Zealand, the United Kingdom, and Canada (SDS).\n\n• Track 2: PTE General (Pearson English International Certificate) - Practical, scenario-based assessment across 6 CEFR levels (Foundation A1 to Level 5 C2) with lifetime certificate validity for schools, employers, and international career progression.\n\n• Track 3: PTE Core - The IRCC-approved general English computer test (Immigration, Refugees and Citizenship Canada) for Canadian Permanent Residency, Express Entry, Provincial Nominee Programs (PNP), and work permits.',
     curriculumHighlights: [
       'Three-Track Curriculum: Tailored preparation for PTE Academic (Study/Work), PTE General (CEFR A1–C2), and PTE Core (Canada PR)',
       'Track 1 (PTE Academic): Describe Image, Retell Lecture, Academic Essay & Summarize Written Text',
@@ -183,7 +183,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
     modules: [
       {
         number: 'Module 1',
-        title: 'Speaking & Writing — Academic, General & Core (54 – 67 Minutes)',
+        title: 'Speaking & Writing - Academic, General & Core (54 – 67 Minutes)',
         description: 'Integrated speaking and writing tasks assessed by Pearson automated voice processing (Academic & Core) plus real-life spoken interview & letter/essay writing (PTE General).',
         topics: [
           'Read Aloud: Pronunciation, syllable stress, intonation, and natural speech rhythm',
@@ -192,14 +192,14 @@ export const ACADEMY_COURSES: CourseDetail[] = [
           'Re-tell Lecture (Academic) & Respond to a Situation (PTE Core): Note-taking and fluent spontaneous speech',
           'PTE General Spoken Interview: Sustained conversation, picture description, and role-play scenarios',
           'Summarize Written Text: Crafting one single compound-complex sentence between 5 and 75 words',
-          'Track 1 (Academic): Write Essay — Standard 200–300 word formal argumentative essay template',
+          'Track 1 (Academic): Write Essay - Standard 200–300 word formal argumentative essay template',
           'Track 2 (PTE General): Real-world correspondence, articles, and guided communicative writing (CEFR A1–C2)',
-          'Track 3 (PTE Core): Write Email — 100-word formal and informal workplace email responses for Canada PR',
+          'Track 3 (PTE Core): Write Email - 100-word formal and informal workplace email responses for Canada PR',
         ],
       },
       {
         number: 'Module 2',
-        title: 'Reading Module — Academic & Everyday Comprehension (29 – 30 Minutes)',
+        title: 'Reading Module - Academic & Everyday Comprehension (29 – 30 Minutes)',
         description: 'Fast-paced reading comprehension, vocabulary collocation, and text organization.',
         topics: [
           'Reading & Writing: Fill in the Blanks (Highest weighted reading section across computer-based exams)',
@@ -211,7 +211,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
       },
       {
         number: 'Module 3',
-        title: 'Listening Module — Academic Lectures & Real-World Audio (30 – 43 Minutes)',
+        title: 'Listening Module - Academic Lectures & Real-World Audio (30 – 43 Minutes)',
         description: 'International accents (British, American, Australian, Canadian) tested via diverse integrated response types.',
         topics: [
           'Summarize Spoken Text: 50–70 word written summary of spoken content (contributes to both Writing & Listening)',
@@ -242,14 +242,14 @@ export const ACADEMY_COURSES: CourseDetail[] = [
     ],
     examFormat: {
       components: [
-        'PTE Academic & Core: Speaking & Writing (54–67 mins), Reading (29–30 mins), Listening (30–43 mins) — ~2 Hours Computer-Based',
+        'PTE Academic & Core: Speaking & Writing (54–67 mins), Reading (29–30 mins), Listening (30–43 mins) - ~2 Hours Computer-Based',
         'PTE General: Written Paper (Listening, Reading & Writing) + Spoken Interview across 6 CEFR Levels (A1–C2)',
       ],
       certification: 'Pearson PTE Official Score Report (10–90 points for Academic/Core, valid 2 years) or Pearson English International Certificate (PTE General, lifetime validity)',
       acceptance: 'PTE Academic: 100% accepted for Australia & New Zealand visas, UK universities & UKVI, and Canada (SDS). PTE General: Recognized globally by employers, schools, and Ministries of Education across CEFR A1–C2. PTE Core: Approved by IRCC Canada for Express Entry, PNP, and Canadian Citizenship.',
     },
     tipsForSuccess: [
-      'Never pause longer than 3 seconds in speaking tasks—the microphone will automatically shut off!',
+      'Never pause longer than 3 seconds in speaking tasks-the microphone will automatically shut off!',
       'In Write from Dictation, double-check singular/plural forms, tense endings, and initial capitalization.',
       'For Canada Express Entry candidates, target CLB 9 (Listening 82–88, Reading 78–87, Speaking 84–88, Writing 88–89) to maximize CRS points.',
       'Oral fluency is penalized more heavily by hesitations, fillers, and self-corrections than minor pronunciation differences.',
@@ -428,7 +428,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
       acceptance: 'Prepares students for junior web developer, IT technician, database operator, and office administrator roles.',
     },
     tipsForSuccess: [
-      'Build real projects alongside theory—code every day.',
+      'Build real projects alongside theory-code every day.',
       'Learn how to read error messages and troubleshoot independently.',
       'Showcase your capstone project on GitHub or a live web portfolio.',
     ],
@@ -585,7 +585,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
     },
     tipsForSuccess: [
       'Listen to RFI Français Facile podcasts daily to train ear comprehension.',
-      'Always pronounce word endings correctly—French liaisons require regular spoken practice.',
+      'Always pronounce word endings correctly-French liaisons require regular spoken practice.',
       'In the writing section, verify gender agreement (masculine/feminine) on all nouns and adjectives.',
     ],
   },
@@ -690,7 +690,7 @@ export const ACADEMY_COURSES: CourseDetail[] = [
       acceptance: 'Accepted pathway preparation for visas, universities, and healthcare employers in Germany, the Netherlands, Austria, and Switzerland.',
     },
     tipsForSuccess: [
-      'Learn German nouns with their definite article (der, die, or das) from day one—never learn a noun alone!',
+      'Learn German nouns with their definite article (der, die, or das) from day one-never learn a noun alone!',
       'Watch DW Deutsch Lernen (Nicos Weg) and Dutch language videos on YouTube for daily immersion.',
       'Practice speaking aloud to get comfortable with the guttural sounds and compound words.',
     ],

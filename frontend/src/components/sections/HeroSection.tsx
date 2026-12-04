@@ -43,18 +43,6 @@ const HERO_SLIDES = [
     caption: 'Supervised Mock Exam & Writing Hall',
     tag: 'Real Exam Simulation',
   },
-  {
-    src: `${R2_PUBLIC_BASE}/uploads/event-teachers-day-2026.jpg`,
-    alt: 'RK Academy Students and Lecturers Community Celebration',
-    caption: 'Supportive Academy Community',
-    tag: 'Kilinochchi & Live Online',
-  },
-  {
-    src: `${R2_PUBLIC_BASE}/uploads/event-group-study-classroom-session.jpg`,
-    alt: 'Small-Group English Study Session at RK International Language Academy',
-    caption: 'Small-Group Speaking & Writing Lab',
-    tag: 'Personalized Coaching',
-  },
 ];
 
 const COURSE_TAGS = [
@@ -70,34 +58,21 @@ export default function HeroSection({
 }: HeroSectionProps) {
   const [wordIndex, setWordIndex] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [mountExtraSlides, setMountExtraSlides] = useState(false);
 
   // Rotate headline keyword every 3.2s
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       setWordIndex((prev) => (prev + 1) % ROTATING_TRACKS.length);
     }, 3200);
-    return () => clearInterval(timer);
+    return () => window.clearInterval(timer);
   }, []);
 
-  // Defer mounting slides 2-5 until after initial LCP paint so slide 0 loads at full speed
+  // Continuous 3-image moving hero loop every 4.5s
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const deferTimer = setTimeout(() => {
-      setMountExtraSlides(true);
-    }, 2800);
-    return () => clearTimeout(deferTimer);
-  }, []);
-
-  // Auto-advance full background hero photo smoothly every 5s
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = setInterval(() => {
-      setMountExtraSlides(true);
+    const timer = window.setInterval(() => {
       setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 5000);
-    return () => clearInterval(timer);
+    }, 4500);
+    return () => window.clearInterval(timer);
   }, []);
 
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -107,28 +82,30 @@ export default function HeroSection({
   return (
     <section className="relative overflow-hidden bg-[#061A33] border-b border-slate-800/80 min-h-[100svh] lg:h-[100svh] lg:min-h-[600px] lg:max-h-[880px] flex items-center pt-22 sm:pt-24 lg:pt-22 pb-6 sm:pb-8">
       {/* ============================================================== */}
-      {/* FULL-BLEED SMOOTH AUTO-CHANGING SINGLE BACKGROUND PHOTO        */}
+      {/* FULL-BLEED SMOOTH AUTO-CHANGING 3-IMAGE MOVING LOOP            */}
       {/* ============================================================== */}
       <div className="absolute inset-0 z-0 overflow-hidden bg-[#061A33]">
         {HERO_SLIDES.map((slide, idx) => {
-          if (idx > 0 && !mountExtraSlides) return null;
           const isActive = idx === slideIndex;
           return (
             <div
               key={slide.src}
-              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
-                }`}
+              className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+              }`}
             >
               <Image
                 src={slide.src}
                 alt={slide.alt}
                 fill
                 priority={idx === 0}
+                loading="eager"
                 fetchPriority={idx === 0 ? 'high' : 'low'}
                 quality={80}
                 sizes="100vw"
-                className={`object-cover object-center lg:object-[65%_center] ${isActive ? 'animate-rk-ken-burns' : ''
-                  }`}
+                className={`object-cover object-center lg:object-[65%_center] ${
+                  isActive ? 'animate-rk-ken-burns' : ''
+                }`}
               />
             </div>
           );
@@ -212,7 +189,7 @@ export default function HeroSection({
 
             <p className="text-sm sm:text-[15px] text-slate-200 leading-relaxed max-w-lg">
               Structured exam coaching, computerized mock labs, and personal speaking feedback for{' '}
-              <strong className="text-white">UK, Canada, Australia &amp; New Zealand</strong> study and migration pathways — In-Person in Kilinochchi &amp; Live Online.
+              <strong className="text-white">UK, Canada, Australia &amp; New Zealand</strong> study and migration pathways - In-Person in Kilinochchi &amp; Live Online.
             </p>
           </div>
 

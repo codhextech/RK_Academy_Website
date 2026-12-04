@@ -41,7 +41,7 @@ export interface StudentStoryItem {
   originalTamil?: string;    // Original Tamil text if written in Tamil
 }
 
-// Initial Exam Results — 100% Authentic Official Exam Scorecards (Names Masked for Privacy)
+// Initial Exam Results - 100% Authentic Official Exam Scorecards (Names Masked for Privacy)
 export const INITIAL_EXAM_RESULTS: ExamResultItem[] = [
   {
     id: 'res-01',
@@ -136,7 +136,7 @@ export const INITIAL_EXAM_RESULTS: ExamResultItem[] = [
   },
 ];
 
-// Initial Academy Events — 100% Authentic RK Academy Events, Workshops & Ceremonies (Cloudflare R2)
+// Initial Academy Events - 100% Authentic RK Academy Events, Workshops & Ceremonies (Cloudflare R2)
 export const INITIAL_ACADEMY_EVENTS: AcademyEventItem[] = [
   {
     id: 'evt-01',
@@ -152,7 +152,7 @@ export const INITIAL_ACADEMY_EVENTS: AcademyEventItem[] = [
   },
   {
     id: 'evt-02',
-    title: 'One-Day Career Guidance Workshop — Full Batch',
+    title: 'One-Day Career Guidance Workshop - Full Batch',
     category: 'Workshop',
     date: 'February 2026',
     location: 'RK International Kilinochchi Campus',
@@ -188,7 +188,7 @@ export const INITIAL_ACADEMY_EVENTS: AcademyEventItem[] = [
   },
   {
     id: 'evt-05',
-    title: 'Student Recognition — Career Guidance Program',
+    title: 'Student Recognition - Career Guidance Program',
     category: 'Ceremony',
     date: 'February 2026',
     location: 'RK International Kilinochchi Campus',
@@ -272,7 +272,7 @@ export const INITIAL_STUDENT_STORIES: StudentStoryItem[] = [
     avatar: R2_MEDIA.trainers.kamshalinyAlt,
     date: 'October 2026',
     comment:
-      'I am truly blessed to study under Teacher Kamshalini. To someone like me who didn\'t even know what English was, she taught me what English really is — I am forever indebted to her. Having such a dedicated teacher is a true gift, and I thank God for this opportunity. I wish to continue studying under Teacher Kamshalini in all my future courses.',
+      'I am truly blessed to study under Teacher Kamshalini. To someone like me who didn\'t even know what English was, she taught me what English really is - I am forever indebted to her. Having such a dedicated teacher is a true gift, and I thank God for this opportunity. I wish to continue studying under Teacher Kamshalini in all my future courses.',
     originalTamil:
       'Kamshalini teacher ஆசிரியரிடம் நான் படிப்பதற்கு உண்மையிலேயே கொடுத்து வைத்திருக்கணும். English என்றால் என்னவென்று தெரியாத எனக்கு இதுதான் English என்று சொல்லி தந்த எனது ஆசிரியருக்கு என்றும் நான் கடமைப்பட்டிருக்கிறேன். இவ்வாறான ஆசிரியர் கிடைப்பது மிக மிக அந்த வரத்தை எனக்கு கொடுத்த இறைவனுக்கு நன்றி. இனிவரும் நாட்களிலும் Kamshalini ஆசிரியரிடம் நான் கல்வி கற்க விரும்புகிறேன்.',
     handwrittenImage: `${R2_PUBLIC_BASE}/uploads/feedback-01.jpg`,
@@ -390,7 +390,7 @@ export const INITIAL_STUDENT_STORIES: StudentStoryItem[] = [
     avatar: R2_MEDIA.students.ketheeswaranAvatar,
     date: 'September 2026',
     comment:
-      'You conducted many practice exams for us — some were simple and others were challenging. Please continue holding regular exams as it pushes us to master new skills and concepts. All the faculty members taught us with outstanding dedication.',
+      'You conducted many practice exams for us - some were simple and others were challenging. Please continue holding regular exams as it pushes us to master new skills and concepts. All the faculty members taught us with outstanding dedication.',
     originalTamil:
       'நீங்கள் எங்களுக்கு பல பரீட்சைகள் நடாத்தினீர்கள். அவை இலகுவாகவும் சில கடினமாகவும் இருந்தது. நீங்கள் தொடர்ந்து பரீட்சை வையுங்கள் அது எங்களுக்கு புது விடயங்களை கற்றுக்கொள்வதற்கு உதவியாக இருக்கும். கற்பித்த அனைத்து ஆசிரியர்களும் சிறப்பாக கற்பித்தீர்கள்.',
     handwrittenImage: `${R2_PUBLIC_BASE}/uploads/feedback-09.jpg`,
