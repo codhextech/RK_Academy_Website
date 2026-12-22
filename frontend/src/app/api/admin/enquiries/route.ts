@@ -9,6 +9,8 @@ import {
   waitForStorePersistence,
 } from '@/lib/server/store';
 
+const ALLOWED_STATUSES = new Set(['new', 'contacted', 'enrolled', 'lost']);
+
 // Helper to check enquiry access
 async function checkEnquiryAccess(request: NextRequest) {
   const sessionUser = await getRequestSession(request);
@@ -46,29 +48,46 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded(true);
-    const body = await request.json();
-    const { id, status, note } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+    const { id, status, note } = body as Record<string, unknown>;
 
-    if (!id || !status) {
-      return NextResponse.json({ success: false, error: 'Record ID and status are required.' }, { status: 400 });
+    if (typeof id !== 'string' || !id.trim() || typeof status !== 'string' || !ALLOWED_STATUSES.has(status)) {
+      return NextResponse.json(
+        { success: false, error: 'Valid record ID and status (new, contacted, enrolled, lost) are required.' },
+        { status: 400 }
+      );
     }
 
-    const notePayload = note ? { text: note, author: auth.user!.name || auth.user!.username } : undefined;
-    const result = updateEnquiryStatus(id, status, notePayload);
+    if (note !== undefined && (typeof note !== 'string' || note.trim().length > 2000)) {
+      return NextResponse.json({ success: false, error: 'Note must be a string up to 2000 characters.' }, { status: 400 });
+    }
+
+    await syncFromMongoDBIfNeeded(true);
+    const notePayload = typeof note === 'string' && note.trim()
+      ? { text: note.trim(), author: auth.user!.name || auth.user!.username }
+      : undefined;
+    const result = updateEnquiryStatus(id.trim(), status as 'new' | 'contacted' | 'enrolled' | 'lost', notePayload);
 
     if (!result.success) {
       return NextResponse.json({ success: false, error: 'Record not found.' }, { status: 404 });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Lead Status Updated',
-      message: `${auth.user!.name} (@${auth.user!.username}) updated "${result.enquiry?.fullName || id}" status to ${status}${note ? ' with note' : ''}`,
-      href: '/admin/enquiries',
-      module: 'Inquiries',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Lead Status Updated',
+        message: `${auth.user!.name} (@${auth.user!.username}) updated "${result.enquiry?.fullName || id}" status to ${status}${notePayload ? ' with note' : ''}`,
+        href: '/admin/enquiries',
+        module: 'Inquiries',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
 
     return NextResponse.json({
       success: true,
@@ -111,14 +130,19 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Inquiry not found.' }, { status: 404 });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Inquiry Deleted',
-      message: `${auth.user!.name} (@${auth.user!.username}) deleted inquiry "${existing?.fullName || id}"`,
-      href: '/admin/enquiries',
-      module: 'Inquiries',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Inquiry Deleted',
+        message: `${auth.user!.name} (@${auth.user!.username}) deleted inquiry "${existing?.fullName || id}"`,
+        href: '/admin/enquiries',
+        module: 'Inquiries',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
 
     return NextResponse.json({ success: true, message: 'Inquiry deleted successfully.' });
   } catch (error) {

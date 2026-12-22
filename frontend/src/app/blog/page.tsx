@@ -40,17 +40,7 @@ export default async function BlogHubPage() {
             excerpt: b.excerpt || base?.excerpt || '',
           };
         })
-      : BLOG_POSTS.map((p) => ({
-          slug: p.slug,
-          title: p.title,
-          category: p.category,
-          date: p.date,
-          readTime: p.readTime,
-          author: p.author,
-          authorRole: p.authorRole,
-          image: p.image,
-          excerpt: p.excerpt,
-        }));
+      : [];
 
   return (
     <BlogHubClient

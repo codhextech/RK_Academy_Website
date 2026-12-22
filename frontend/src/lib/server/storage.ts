@@ -1,6 +1,7 @@
 import fs from 'fs';
+import sharp from 'sharp';
 import path from 'path';
-import { S3Client, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command, HeadObjectCommand } from '@aws-sdk/client-s3';
 
 export interface StoredImage {
   filename: string;
@@ -65,6 +66,20 @@ export async function saveUploadedFile(file: File): Promise<StoredImage> {
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
+  const metadata = await sharp(buffer, { limitInputPixels: 40000000 })
+    .metadata()
+    .catch((err) => {
+      throw new Error('Unsupported image content.', { cause: err });
+    });
+  if (
+    !metadata.format ||
+    !['jpeg', 'png', 'webp', 'gif', 'avif', 'heif'].includes(metadata.format) ||
+    !metadata.width ||
+    !metadata.height
+  ) {
+    throw new Error('Unsupported image content.');
+  }
+
   // Clean filename
   const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const ext = path.extname(cleanName) || '.jpg';
@@ -100,11 +115,14 @@ export async function saveUploadedFile(file: File): Promise<StoredImage> {
         provider: 'r2',
       };
     } catch (r2Error) {
-      console.error('[Cloudflare R2 Upload Error, falling back to local storage]:', r2Error);
+      throw new Error('Media storage unavailable.', { cause: r2Error });
     }
   }
 
-  // 2. Local fallback storage
+  // 2. Local fallback storage (never allowed on ephemeral serverless Vercel deployments)
+  if (process.env.VERCEL) {
+    throw new Error('Media storage unavailable.');
+  }
   ensureUploadDir();
   const destination = path.join(UPLOAD_DIR, uniqueFilename);
   fs.writeFileSync(destination, buffer);
@@ -158,30 +176,35 @@ export async function listUploadedFiles(): Promise<StoredImage[]> {
         continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
       } while (continuationToken);
     } catch (r2Err) {
-      console.warn('[Storage] R2 list warning, falling back to local directory:', r2Err);
+      throw new Error('Media storage unavailable.', { cause: r2Err });
     }
   }
 
-  // 2. Also include local files (fallback or legacy local uploads not already in R2)
-  try {
-    ensureUploadDir();
-    const files = fs.readdirSync(UPLOAD_DIR);
-    for (const file of files) {
-      if (!/\.(jpg|jpeg|png|webp|gif|svg|avif)$/i.test(file) || results.has(file)) {
-        continue;
-      }
-      const filePath = path.join(UPLOAD_DIR, file);
-      const stats = fs.statSync(filePath);
-      results.set(file, {
-        filename: file,
-        url: `/images/uploads/${file}`,
-        size: stats.size,
-        uploadedAt: stats.mtime.toISOString(),
-        provider: 'local' as const,
-      });
+  // 2. Local files (only when R2 is not configured and not running on Vercel)
+  if (!isR2Configured()) {
+    if (process.env.VERCEL) {
+      throw new Error('Media storage unavailable.');
     }
-  } catch (err) {
-    console.error('[Storage] Error reading upload directory:', err);
+    try {
+      ensureUploadDir();
+      const files = fs.readdirSync(UPLOAD_DIR);
+      for (const file of files) {
+        if (!/\.(jpg|jpeg|png|webp|gif|avif)$/i.test(file) || results.has(file)) {
+          continue;
+        }
+        const filePath = path.join(UPLOAD_DIR, file);
+        const stats = fs.statSync(filePath);
+        results.set(file, {
+          filename: file,
+          url: `/images/uploads/${file}`,
+          size: stats.size,
+          uploadedAt: stats.mtime.toISOString(),
+          provider: 'local' as const,
+        });
+      }
+    } catch (err) {
+      console.error('[Storage] Error reading upload directory:', err);
+    }
   }
 
   return Array.from(results.values()).sort(
@@ -198,16 +221,33 @@ export async function deleteUploadedFile(filename: string): Promise<boolean> {
   if (isR2Configured()) {
     try {
       const r2 = getR2Client()!;
+      const bucket = process.env.R2_BUCKET_NAME!;
+      const key = `uploads/${safeFilename}`;
+      try {
+        await r2.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      } catch (headErr: unknown) {
+        const statusCode = (headErr as { $metadata?: { httpStatusCode?: number }; name?: string })?.$metadata?.httpStatusCode;
+        const errName = (headErr as { name?: string })?.name;
+        if (statusCode === 404 || errName === 'NotFound') {
+          return false;
+        }
+        throw headErr;
+      }
       await r2.send(
         new DeleteObjectCommand({
-          Bucket: process.env.R2_BUCKET_NAME!,
-          Key: `uploads/${safeFilename}`,
+          Bucket: bucket,
+          Key: key,
         })
       );
       deleted = true;
+      return deleted;
     } catch (e) {
-      console.warn('[Storage] R2 file delete warning:', e);
+      throw new Error('Media storage unavailable.', { cause: e });
     }
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error('Media storage unavailable.');
   }
 
   // Local deletion

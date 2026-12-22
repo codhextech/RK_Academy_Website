@@ -44,41 +44,51 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded(true);
-    const body = await request.json();
-    const { name, role, badge, image, organizationOrUniversity, qualifications, specialties, active } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+    const { name, role, badge, image, organizationOrUniversity, qualifications, specialties, active } = body as Record<string, unknown>;
 
-    if (!name || !role) {
+    if (typeof name !== 'string' || !name.trim() || typeof role !== 'string' || !role.trim()) {
       return NextResponse.json({ success: false, error: 'Name and role are required.' }, { status: 400 });
     }
 
+    await syncFromMongoDBIfNeeded(true);
+
     const quals = Array.isArray(qualifications)
-      ? qualifications
-      : (typeof qualifications === 'string' ? qualifications.split('\n').filter(Boolean) : []);
+      ? qualifications.filter((q): q is string => typeof q === 'string' && Boolean(q.trim())).map((q) => q.trim())
+      : (typeof qualifications === 'string' ? qualifications.split('\n').map((q) => q.trim()).filter(Boolean) : []);
 
     const specs = Array.isArray(specialties)
-      ? specialties
-      : (typeof specialties === 'string' ? specialties.split('\n').filter(Boolean) : []);
+      ? specialties.filter((s): s is string => typeof s === 'string' && Boolean(s.trim())).map((s) => s.trim())
+      : (typeof specialties === 'string' ? specialties.split('\n').map((s) => s.trim()).filter(Boolean) : []);
 
     const trainer = createTrainer({
       name: name.trim(),
       role: role.trim(),
-      badge: badge ? badge.trim() : 'Faculty Member',
-      image: image ? image.trim() : R2_MEDIA.trainers.nepethika,
-      organizationOrUniversity: organizationOrUniversity || 'RK International Language Academy',
+      badge: typeof badge === 'string' && badge.trim() ? badge.trim() : 'Faculty Member',
+      image: typeof image === 'string' && image.trim() ? image.trim() : R2_MEDIA.trainers.nepethika,
+      organizationOrUniversity: typeof organizationOrUniversity === 'string' && organizationOrUniversity.trim() ? organizationOrUniversity.trim() : 'RK International Language Academy',
       qualifications: quals,
       specialties: specs,
       active: active !== undefined ? Boolean(active) : true,
     });
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Trainer Added',
-      message: `${auth.user!.name} (@${auth.user!.username}) added faculty member "${trainer.name}"`,
-      href: '/admin/trainers',
-      module: 'Trainers',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Trainer Added',
+        message: `${auth.user!.name} (@${auth.user!.username}) added faculty member "${trainer.name}"`,
+        href: '/admin/trainers',
+        module: 'Trainers',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
+
     revalidatePath('/trainers');
 
     return NextResponse.json({ success: true, message: 'Trainer added successfully.', trainer });
@@ -96,42 +106,57 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded(true);
-    const body = await request.json();
-    const { id, qualifications, specialties, ...updates } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+    const { id, qualifications, specialties, ...updates } = body as Record<string, unknown>;
 
-    if (!id) {
+    if (typeof id !== 'string' || !id.trim()) {
       return NextResponse.json({ success: false, error: 'Trainer ID is required.' }, { status: 400 });
     }
 
-    const updatePayload: Record<string, unknown> = { ...updates };
+    const allowedStringKeys = ['name', 'role', 'badge', 'image', 'organizationOrUniversity'];
+    const updatePayload: Record<string, unknown> = {};
+    for (const key of allowedStringKeys) {
+      if (typeof updates[key] === 'string') {
+        updatePayload[key] = (updates[key] as string).trim();
+      }
+    }
     if (updates.active !== undefined) {
       updatePayload.active = Boolean(updates.active);
     }
     if (qualifications !== undefined) {
       updatePayload.qualifications = Array.isArray(qualifications)
-        ? qualifications
-        : (typeof qualifications === 'string' ? qualifications.split('\n').filter(Boolean) : []);
+        ? qualifications.filter((q): q is string => typeof q === 'string' && Boolean(q.trim())).map((q) => q.trim())
+        : (typeof qualifications === 'string' ? qualifications.split('\n').map((q) => q.trim()).filter(Boolean) : []);
     }
     if (specialties !== undefined) {
       updatePayload.specialties = Array.isArray(specialties)
-        ? specialties
-        : (typeof specialties === 'string' ? specialties.split('\n').filter(Boolean) : []);
+        ? specialties.filter((s): s is string => typeof s === 'string' && Boolean(s.trim())).map((s) => s.trim())
+        : (typeof specialties === 'string' ? specialties.split('\n').map((s) => s.trim()).filter(Boolean) : []);
     }
 
-    const updated = updateTrainer(id, updatePayload);
+    await syncFromMongoDBIfNeeded(true);
+    const updated = updateTrainer(id.trim(), updatePayload);
     if (!updated) {
       return NextResponse.json({ success: false, error: 'Trainer not found.' }, { status: 404 });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Trainer Updated',
-      message: `${auth.user!.name} (@${auth.user!.username}) updated faculty profile "${updated.name}"`,
-      href: '/admin/trainers',
-      module: 'Trainers',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Trainer Updated',
+        message: `${auth.user!.name} (@${auth.user!.username}) updated faculty profile "${updated.name}"`,
+        href: '/admin/trainers',
+        module: 'Trainers',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
+
     revalidatePath('/trainers');
 
     return NextResponse.json({ success: true, message: 'Trainer updated successfully.', trainer: updated });
@@ -163,14 +188,20 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Trainer not found.' }, { status: 404 });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Trainer Removed',
-      message: `${auth.user!.name} (@${auth.user!.username}) removed faculty member "${existing?.name || id}"`,
-      href: '/admin/trainers',
-      module: 'Trainers',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Trainer Removed',
+        message: `${auth.user!.name} (@${auth.user!.username}) removed faculty member "${existing?.name || id}"`,
+        href: '/admin/trainers',
+        module: 'Trainers',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
+
     revalidatePath('/trainers');
 
     return NextResponse.json({ success: true, message: 'Trainer deleted successfully.' });

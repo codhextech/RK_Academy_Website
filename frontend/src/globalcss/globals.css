@@ -105,3 +105,17 @@
 .hover\:bg-rk-navy-light:hover {
   background-color: var(--rk-navy-light);
 }
+
+/* Keyboard focus remains visible across public and administrative controls. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #0077aa;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -117,6 +117,7 @@ export default function EnquiriesAdminPage() {
   }, []);
 
   const handleStatusChange = async (id: string, newStatus: Inquiry['status']) => {
+    setError(null);
     try {
       const res = await fetch('/api/admin/enquiries', {
         method: 'PATCH',
@@ -126,15 +127,19 @@ export default function EnquiriesAdminPage() {
 
       const data = await res.json();
       if (res.ok && data.success) {
+        const updatedEnquiry: Inquiry | null = data.enquiry || null;
         setEnquiries((prev) =>
-          prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e))
+          prev.map((e) => (e.id === id ? (updatedEnquiry ?? { ...e, status: newStatus }) : e))
         );
         if (selectedEnquiry && selectedEnquiry.id === id) {
-          setSelectedEnquiry({ ...selectedEnquiry, status: newStatus });
+          setSelectedEnquiry(updatedEnquiry ?? { ...selectedEnquiry, status: newStatus });
         }
+      } else {
+        setError(data.error || 'Failed to update student status.');
       }
     } catch (err) {
       console.error('Error changing status:', err);
+      setError('Connection error while updating student status.');
     }
   };
 
@@ -352,8 +357,8 @@ export default function EnquiriesAdminPage() {
                             {enq.regNo}
                           </div>
                         ) : (
-                          <div className="text-[10px] uppercase font-bold text-slate-400">
-                            {enq.type === 'register' ? 'Registration' : 'Web Lead'}
+                          <div className="text-[10px] uppercase font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-block">
+                            {enq.type === 'register' ? 'Pending Enrollment' : 'Web Lead'}
                           </div>
                         )}
                         <div className="text-slate-500 text-[11px] mt-0.5">

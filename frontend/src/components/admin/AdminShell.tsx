@@ -150,7 +150,7 @@ export default function AdminShell({ children }: AdminShellProps) {
       name: 'Success & Events',
       href: '/admin/success',
       icon: Trophy,
-      allowed: user?.role === 'superadmin' || user?.permissions?.testimonials || user?.permissions?.courses || true,
+      allowed: user?.role === 'superadmin' || Boolean(user?.permissions?.testimonials),
     },
     {
       name: 'Blog Articles',
@@ -162,7 +162,15 @@ export default function AdminShell({ children }: AdminShellProps) {
       name: 'Media & Images',
       href: '/admin/media',
       icon: ImageIcon,
-      allowed: true,
+      allowed:
+        user?.role === 'superadmin' ||
+        Boolean(
+          user?.permissions?.courses ||
+            user?.permissions?.trainers ||
+            user?.permissions?.blog ||
+            user?.permissions?.testimonials ||
+            user?.permissions?.settings
+        ),
     },
     {
       name: 'Academy Settings',
@@ -194,6 +202,7 @@ export default function AdminShell({ children }: AdminShellProps) {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 text-slate-600 hover:text-slate-900 rounded-lg bg-slate-100 border border-slate-200"
             aria-label="Toggle Navigation"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>

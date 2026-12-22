@@ -3,8 +3,11 @@ import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 
 const COOKIE_NAME = 'rk_admin_token';
-const JWT_SECRET_STRING = process.env.NEXTAUTH_SECRET || 'rk_international_language_academy_super_secure_jwt_token_key_2026';
-const JWT_SECRET = new TextEncoder().encode(JWT_SECRET_STRING);
+function signingKey() {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error('NEXTAUTH_SECRET must contain at least 32 characters.');
+  return new TextEncoder().encode(secret);
+}
 
 interface TokenPayload {
   userId: string;
@@ -33,7 +36,7 @@ export async function proxy(request: NextRequest) {
 
   if (token) {
     try {
-      const { payload } = await jwtVerify(token, JWT_SECRET);
+      const { payload } = await jwtVerify(token, signingKey());
       verifiedPayload = payload as unknown as TokenPayload;
     } catch {
       verifiedPayload = null;

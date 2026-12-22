@@ -46,7 +46,7 @@ export default async function HomePage() {
             category: c.category || base?.category || 'English & Exams',
           };
         })
-      : undefined;
+      : [];
 
   return (
     <>

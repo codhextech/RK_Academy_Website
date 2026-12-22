@@ -56,6 +56,10 @@ if (!global.mongooseGlobal) {
   global.mongooseGlobal = cached;
 }
 
+function redactMongoMessage(msg: string): string {
+  return msg.replace(/mongodb(\+srv)?:\/\/[^\s@]+@/gi, 'mongodb$1://[redacted]@');
+}
+
 export async function connectToDatabase(): Promise<typeof mongoose | null> {
   const uri = getSanitizedUri();
   if (!uri) {
@@ -69,7 +73,10 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
+      maxPoolSize: 10,
+      connectTimeoutMS: 8000,
       serverSelectionTimeoutMS: 8000,
+      socketTimeoutMS: 20000,
     };
 
     ensurePublicDnsForSrv(uri);
@@ -81,7 +88,7 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
         return mongooseInstance;
       })
       .catch(async (err) => {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = redactMongoMessage(err instanceof Error ? err.message : String(err));
         if (uri.startsWith('mongodb+srv://') && /querySrv|ECONNREFUSED|ENOTFOUND/i.test(msg)) {
           try {
             dns.setServers(['8.8.8.8', '1.1.1.1']);
@@ -89,7 +96,7 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
             console.log('[RK Academy] MongoDB Atlas connected successfully (public DNS fallback).');
             return retried;
           } catch (retryErr) {
-            const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+            const retryMsg = redactMongoMessage(retryErr instanceof Error ? retryErr.message : String(retryErr));
             console.warn('[RK Academy] MongoDB Atlas connection warning:', retryMsg);
             cached.promise = null;
             return null;

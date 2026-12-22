@@ -81,7 +81,7 @@ function LoginForm() {
 
         {/* Error Alert */}
         {error && (
-          <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1">
+          <div role="alert" className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <div className="leading-snug">{error}</div>
           </div>
@@ -99,6 +99,7 @@ function LoginForm() {
                 <User className="w-4 h-4" />
               </div>
               <input
+                aria-label="Username"
                 type="text"
                 autoComplete="username"
                 value={username}
@@ -123,6 +124,7 @@ function LoginForm() {
                 <Lock className="w-4 h-4" />
               </div>
               <input
+                aria-label="Password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
@@ -162,26 +164,6 @@ function LoginForm() {
             )}
           </button>
         </form>
-
-        {/* Quick Credentials Info Box for Setup */}
-        <div className="mt-6 p-3.5 rounded-xl bg-sky-50/70 border border-sky-100 text-xs text-slate-700 space-y-2">
-          <div className="flex items-center gap-1.5 text-[#0098DA] font-bold text-[11px] uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Default Academy Credentials</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
-            <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-2xs">
-              <span className="block text-amber-700 font-bold mb-0.5">Super Admin:</span>
-              <div className="text-slate-600">User: <code className="text-[#062343] font-mono font-bold bg-slate-100 px-1 py-0.5 rounded">superadmin</code></div>
-              <div className="text-slate-600">Pass: <code className="text-[#062343] font-mono font-bold bg-slate-100 px-1 py-0.5 rounded">admin123</code></div>
-            </div>
-            <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-2xs">
-              <span className="block text-[#0098DA] font-bold mb-0.5">Staff Admin:</span>
-              <div className="text-slate-600">User: <code className="text-[#062343] font-mono font-bold bg-slate-100 px-1 py-0.5 rounded">staff</code></div>
-              <div className="text-slate-600">Pass: <code className="text-[#062343] font-mono font-bold bg-slate-100 px-1 py-0.5 rounded">staff123</code></div>
-            </div>
-          </div>
-        </div>
 
         {/* Footer info */}
         <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">

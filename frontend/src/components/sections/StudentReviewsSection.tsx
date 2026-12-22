@@ -15,20 +15,18 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ACADEMY_INFO } from '@/lib/constants';
-import { INITIAL_STUDENT_STORIES, StudentStoryItem } from '@/lib/successData';
+import { StudentStoryItem } from '@/lib/successData';
 
 interface StudentReviewsSectionProps {
   initialStories?: StudentStoryItem[];
 }
 
 export default function StudentReviewsSection({ initialStories }: StudentReviewsSectionProps) {
-  const [reviews, setReviews] = useState<StudentStoryItem[]>(() =>
-    initialStories && initialStories.length > 0 ? initialStories : INITIAL_STUDENT_STORIES
-  );
+  const [reviews, setReviews] = useState<StudentStoryItem[]>(() => initialStories ?? []);
 
   // Sync state if initialStories prop updates
   useEffect(() => {
-    if (initialStories && initialStories.length > 0) {
+    if (initialStories) {
       setReviews(initialStories);
     }
   }, [initialStories]);

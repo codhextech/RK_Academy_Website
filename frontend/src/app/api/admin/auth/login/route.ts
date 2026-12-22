@@ -4,16 +4,23 @@ import { verifyPassword, signAdminToken, COOKIE_NAME } from '@/lib/server/auth';
 
 export async function POST(request: NextRequest) {
   try {
-    await syncFromMongoDBIfNeeded();
-    const body = await request.json();
-    const { username, password } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, error: 'A valid JSON object is required.' },
+        { status: 400 }
+      );
+    }
+    const { username, password } = body as Record<string, unknown>;
 
-    if (!username || !password) {
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password || username.length > 100 || password.length > 1024) {
       return NextResponse.json(
         { success: false, error: 'Please provide both username and password.' },
         { status: 400 }
       );
     }
+
+    await syncFromMongoDBIfNeeded(true);
 
     // Lookup user by username
     const user = findUserByUsername(username);

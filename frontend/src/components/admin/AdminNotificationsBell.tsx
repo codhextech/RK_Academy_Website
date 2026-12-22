@@ -68,7 +68,11 @@ export default function AdminNotificationsBell({ role }: AdminNotificationsBellP
       if (!res.ok) return;
       const data = await res.json();
       if (data.success) {
-        setNotifications(data.notifications || []);
+        const sorted = [...(data.notifications || [])].sort(
+          (a: AdminNotificationItem, b: AdminNotificationItem) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setNotifications(sorted);
         setUnreadCount(typeof data.unreadCount === 'number' ? data.unreadCount : 0);
       }
     } catch {

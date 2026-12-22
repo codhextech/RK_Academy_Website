@@ -16,11 +16,18 @@ import {
   waitForStorePersistence,
 } from '@/lib/server/store';
 
-// Verify admin session for upload operations
+// Verify admin session & content/media permissions for upload operations
 async function checkAuth(request: NextRequest) {
   const sessionUser = await getRequestSession(request);
   if (!sessionUser) {
     return { ok: false, status: 401, error: 'Unauthorized. Please login.' };
+  }
+  const perms = sessionUser.permissions;
+  const hasMediaAccess =
+    sessionUser.role === 'superadmin' ||
+    Boolean(perms?.courses || perms?.trainers || perms?.blog || perms?.testimonials || perms?.settings);
+  if (!hasMediaAccess) {
+    return { ok: false, status: 403, error: 'Forbidden: You do not have permission to manage media files.' };
   }
   return { ok: true, user: sessionUser };
 }
@@ -32,17 +39,22 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
 
-  const images = await listUploadedFiles();
-  const usage = await getTotalStorageUsage(images);
+  try {
+    const images = await listUploadedFiles();
+    const usage = await getTotalStorageUsage(images);
 
-  return NextResponse.json({
-    success: true,
-    images,
-    r2Active: isR2Configured(),
-    storageUsedBytes: usage.totalBytes,
-    storageLimitBytes: usage.maxBytes,
-    storageRemainingBytes: usage.remainingBytes,
-  });
+    return NextResponse.json({
+      success: true,
+      images,
+      r2Active: isR2Configured(),
+      storageUsedBytes: usage.totalBytes,
+      storageLimitBytes: usage.maxBytes,
+      storageRemainingBytes: usage.remainingBytes,
+    });
+  } catch (err) {
+    console.error('[Media List Error]:', err);
+    return NextResponse.json({ success: false, error: 'Media storage unavailable.' }, { status: 503 });
+  }
 }
 
 // POST /api/admin/upload - Handle file upload
@@ -53,7 +65,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const formData = await request.formData();
+    const formData = await request.formData().catch(() => null);
+    if (!formData) {
+      return NextResponse.json({ success: false, error: 'Expected multipart/form-data request.' }, { status: 400 });
+    }
     const file = formData.get('file') as File | null;
 
     if (!file) {
@@ -61,16 +76,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate mime type
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/avif', 'image/jpg'];
-    if (!validTypes.includes(file.type) && !/\.(jpg|jpeg|png|webp|gif|svg|avif)$/i.test(file.name)) {
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/jpg'];
+    if (!validTypes.includes(file.type) || !/\.(jpg|jpeg|png|webp|gif|avif)$/i.test(file.name)) {
       return NextResponse.json(
-        { success: false, error: 'Only image files (JPG, PNG, WebP, GIF, SVG) are allowed.' },
+        { success: false, error: 'Only image files (JPG, PNG, WebP, GIF, AVIF) are allowed.' },
         { status: 400 }
       );
     }
 
     // Limit single file size to 10MB
-    if (file.size > MAX_SINGLE_FILE_BYTES) {
+    if (file.size === 0 || file.size > MAX_SINGLE_FILE_BYTES) {
       return NextResponse.json(
         { success: false, error: 'Image size exceeds maximum limit of 10MB.' },
         { status: 400 }
@@ -99,14 +114,18 @@ export async function POST(request: NextRequest) {
     const saved = await saveUploadedFile(file);
     const updatedUsedBytes = usage.totalBytes + saved.size;
 
-    await syncFromMongoDBIfNeeded();
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Media Image Uploaded',
-      message: `${auth.user!.name} (@${auth.user!.username}) uploaded "${saved.filename}"`,
-      href: '/admin/media',
-      module: 'Media',
-    });
-    await waitForStorePersistence();
+    try {
+      await syncFromMongoDBIfNeeded();
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Media Image Uploaded',
+        message: `${auth.user!.name} (@${auth.user!.username}) uploaded "${saved.filename}"`,
+        href: '/admin/media',
+        module: 'Media',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification after durable media upload
+    }
 
     return NextResponse.json({
       success: true,
@@ -118,6 +137,12 @@ export async function POST(request: NextRequest) {
       storageRemainingBytes: Math.max(0, MAX_TOTAL_STORAGE_BYTES - updatedUsedBytes),
     });
   } catch (err) {
+    if (err instanceof Error && err.message === 'Unsupported image content.') {
+      return NextResponse.json({ success: false, error: 'Invalid or corrupt image file.' }, { status: 400 });
+    }
+    if (err instanceof Error && err.message === 'Media storage unavailable.') {
+      return NextResponse.json({ success: false, error: 'Media storage unavailable.' }, { status: 503 });
+    }
     console.error('[Upload Error]:', err);
     return NextResponse.json({ success: false, error: 'Failed to process file upload.' }, { status: 500 });
   }
@@ -143,17 +168,24 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'File not found.' }, { status: 404 });
     }
 
-    await syncFromMongoDBIfNeeded();
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Media Image Deleted',
-      message: `${auth.user!.name} (@${auth.user!.username}) deleted image "${filename}"`,
-      href: '/admin/media',
-      module: 'Media',
-    });
-    await waitForStorePersistence();
+    try {
+      await syncFromMongoDBIfNeeded();
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Media Image Deleted',
+        message: `${auth.user!.name} (@${auth.user!.username}) deleted image "${filename}"`,
+        href: '/admin/media',
+        module: 'Media',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification after durable media delete
+    }
 
     return NextResponse.json({ success: true, message: 'Image deleted successfully.' });
   } catch (err) {
+    if (err instanceof Error && err.message === 'Media storage unavailable.') {
+      return NextResponse.json({ success: false, error: 'Media storage unavailable.' }, { status: 503 });
+    }
     console.error('[Upload Delete Error]:', err);
     return NextResponse.json({ success: false, error: 'Failed to delete file.' }, { status: 500 });
   }

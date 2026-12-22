@@ -38,11 +38,17 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded();
-    const body = await request.json().catch(() => ({}));
-    const { id, markAll } = body as { id?: string; markAll?: boolean };
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+    const { id, markAll } = body as { id?: unknown; markAll?: unknown };
+    if (!markAll && (typeof id !== 'string' || !id.trim())) {
+      return NextResponse.json({ success: false, error: 'Provide notification id or markAll: true.' }, { status: 400 });
+    }
 
-    const unreadCount = markNotificationsRead(sessionUser, markAll ? undefined : id);
+    await syncFromMongoDBIfNeeded(true);
+    const unreadCount = markNotificationsRead(sessionUser, markAll === true ? undefined : (id as string).trim());
     await waitForStorePersistence();
 
     return NextResponse.json({

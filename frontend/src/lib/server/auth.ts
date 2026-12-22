@@ -7,8 +7,11 @@ import { AdminPermissions, AdminUser, findUserById, syncFromMongoDBIfNeeded } fr
 export const COOKIE_NAME = 'rk_admin_token';
 
 // Secret key for JWT signing
-const JWT_SECRET_STRING = process.env.NEXTAUTH_SECRET || 'rk_international_language_academy_super_secure_jwt_token_key_2026';
-const JWT_SECRET = new TextEncoder().encode(JWT_SECRET_STRING);
+function signingKey() {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error('NEXTAUTH_SECRET must contain at least 32 characters.');
+  return new TextEncoder().encode(secret);
+}
 
 export interface JWTPayload {
   userId: string;
@@ -29,13 +32,13 @@ export async function signAdminToken(payload: JWTPayload): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('7d') // 7 days session
-    .sign(JWT_SECRET);
+    .sign(signingKey());
 }
 
 // Verify JWT Token
 export async function verifyAdminToken(token: string): Promise<JWTPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, signingKey());
     return payload as unknown as JWTPayload;
   } catch {
     return null;
@@ -52,7 +55,7 @@ export async function getServerSession(): Promise<AdminUser | null> {
     const payload = await verifyAdminToken(token);
     if (!payload?.userId) return null;
 
-    await syncFromMongoDBIfNeeded();
+    await syncFromMongoDBIfNeeded(true);
     const user = findUserById(payload.userId);
     if (!user || !user.active) return null;
 
@@ -73,7 +76,7 @@ export async function getRequestSession(request: NextRequest): Promise<AdminUser
     const payload = await verifyAdminToken(token);
     if (!payload?.userId) return null;
 
-    await syncFromMongoDBIfNeeded();
+    await syncFromMongoDBIfNeeded(true);
     const user = findUserById(payload.userId);
     if (!user || !user.active) return null;
 

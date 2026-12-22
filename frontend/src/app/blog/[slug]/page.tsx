@@ -56,7 +56,7 @@ function buildResolvedBlogPost(slug: string): BlogPost | null {
   const liveBlog = getBlogBySlug(slug);
   const basePost = getBlogPostBySlug(slug);
 
-  if (liveBlog && liveBlog.published === false) {
+  if (!liveBlog || liveBlog.published === false) {
     return null;
   }
 
@@ -237,20 +237,12 @@ export default async function BlogPostPage({ params }: PageProps) {
   };
 
   const livePublished = getAllBlogs().filter((b) => b.published !== false);
-  const relatedPool =
-    livePublished.length > 0
-      ? livePublished.map((b) => ({
-          slug: b.slug,
-          category: b.category,
-          title: b.title,
-          readTime: b.readTime,
-        }))
-      : BLOG_POSTS.map((p) => ({
-          slug: p.slug,
-          category: p.category,
-          title: p.title,
-          readTime: p.readTime,
-        }));
+  const relatedPool = livePublished.map((b) => ({
+    slug: b.slug,
+    category: b.category,
+    title: b.title,
+    readTime: b.readTime,
+  }));
 
   const officialVisaSource = officialVisaSources[post.slug];
   const relatedPosts = relatedPool.filter((p) => p.slug !== post.slug).slice(0, 3);

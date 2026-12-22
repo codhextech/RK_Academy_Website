@@ -40,6 +40,8 @@ export const MAX_ADMIN_ACCOUNTS = 4;
 
 export interface AcademySettings {
   maxAdmins: number; // Fixed maximum admin account limit (4)
+  lastRegistrationSeq?: number; // Monotonic student registration counter across years
+  registrationSeqRepaired?: boolean; // One-time compaction after persistedSnapshot fix
   academyName: string;
   tagline: string;
   phone: string;      // Combined display (e.g. 074 0224 355 / 076 744 5019)
@@ -180,19 +182,20 @@ export interface StoreData {
   notifications?: AdminNotification[];
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.RK_DATA_DIR || path.join(process.cwd(), 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 
-// Ensure data directory exists
+// Ensure data directory exists (used only in non-Vercel local storage mode)
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(/*turbopackIgnore: true*/ DATA_DIR)) {
+    fs.mkdirSync(/*turbopackIgnore: true*/ DATA_DIR, { recursive: true });
   }
 }
 
 // Initial seed data
 function getInitialStore(): StoreData {
-  const initialPasswordHash = bcrypt.hashSync('admin123', 10);
+  if (process.env.RK_BOOTSTRAP_PASSWORD && process.env.RK_BOOTSTRAP_PASSWORD.length < 16) throw new Error('Bootstrap password must contain at least 16 characters.');
+  const initialPasswordHash = process.env.RK_BOOTSTRAP_PASSWORD ? bcrypt.hashSync(process.env.RK_BOOTSTRAP_PASSWORD, 12) : '';
 
   const initialCourses: AdminCourse[] = ACADEMY_COURSES.map((c) => ({
     id: c.id,
@@ -252,7 +255,7 @@ function getInitialStore(): StoreData {
   }));
 
   return {
-    users: [
+    users: initialPasswordHash ? [
       {
         id: 'user_superadmin_01',
         username: 'superadmin',
@@ -271,25 +274,7 @@ function getInitialStore(): StoreData {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },
-      {
-        id: 'user_staff_01',
-        username: 'staff',
-        name: 'Front Desk Counselor',
-        passwordHash: bcrypt.hashSync('staff123', 10),
-        role: 'staff',
-        permissions: {
-          enquiries: true,
-          courses: false,
-          trainers: false,
-          blog: false,
-          settings: false,
-          testimonials: false,
-        },
-        active: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ],
+    ] : [],
     settings: {
       maxAdmins: MAX_ADMIN_ACCOUNTS,
       academyName: 'RK International Language Academy',
@@ -307,63 +292,7 @@ function getInitialStore(): StoreData {
       heroClassroomUrl: R2_MEDIA.brand.heroClassroom,
       campusImageUrl: R2_MEDIA.brand.campusWorkshop,
     },
-    enquiries: [
-      {
-        id: 'enq_01',
-        type: 'register',
-        fullName: 'Kabilan Selvarajah',
-        phone: '077 1234567',
-        whatsapp: '94771234567',
-        email: 'kabilan.s@gmail.com',
-        coursePreference: 'IELTS Academic Intensive (Target 7.5+)',
-        preferredMode: 'offline',
-        message: 'Looking for upcoming weekend batch starting next month.',
-        status: 'new',
-        notes: [],
-        createdAt: new Date(Date.now() - 3600 * 1000 * 2).toISOString(),
-      },
-      {
-        id: 'enq_02',
-        type: 'contact',
-        fullName: 'Tharshi Sivanathan',
-        phone: '076 9876543',
-        whatsapp: '94769876543',
-        email: 'tharshi99@gmail.com',
-        coursePreference: 'PTE Academic Fast-Track',
-        preferredMode: 'online',
-        message: 'Need urgent 1-on-1 coaching for Australia visa application.',
-        status: 'contacted',
-        notes: [
-          {
-            id: 'note_1',
-            text: 'Called student. Explained online schedule. Sent syllabus on WhatsApp.',
-            author: 'staff',
-            createdAt: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
-          },
-        ],
-        createdAt: new Date(Date.now() - 3600 * 1000 * 26).toISOString(),
-      },
-      {
-        id: 'enq_03',
-        type: 'quick-lead',
-        fullName: 'Aravind Kumar',
-        phone: '074 4455667',
-        whatsapp: '94744455667',
-        coursePreference: 'Basic Diploma in English',
-        preferredMode: 'offline',
-        message: 'Interested in physical classes in Kilinochchi.',
-        status: 'enrolled',
-        notes: [
-          {
-            id: 'note_2',
-            text: 'Enrolled in Batch 14. Registration fee paid.',
-            author: 'superadmin',
-            createdAt: new Date(Date.now() - 3600 * 1000 * 48).toISOString(),
-          },
-        ],
-        createdAt: new Date(Date.now() - 3600 * 1000 * 50).toISOString(),
-      },
-    ],
+    enquiries: [],
     courses: initialCourses,
     trainers: initialTrainers,
     blogs: initialBlogs,
@@ -373,12 +302,36 @@ function getInitialStore(): StoreData {
   };
 }
 
-// In-memory cache to reduce disk I/O
-let memoryStore: StoreData | null = null;
+// Shared runtime state across Next.js server chunks for the same STORE_PATH
+interface StoreRuntimeState {
+  memoryStore: StoreData | null;
+  persistedSnapshot: StoreData | null;
+  lastMongoSyncTime: number;
+  lastLocalMtimeMs: number;
+  pendingWritePromise: Promise<void> | null;
+  pendingReadPromise: Promise<StoreData> | null;
+  mongoHasSettingsDoc: boolean;
+}
+
+const globalForStore = globalThis as typeof globalThis & {
+  __rkStoreStates?: Record<string, StoreRuntimeState>;
+};
+if (!globalForStore.__rkStoreStates) {
+  globalForStore.__rkStoreStates = {};
+}
+const storeState: StoreRuntimeState = (globalForStore.__rkStoreStates[STORE_PATH] ??= {
+  memoryStore: null,
+  persistedSnapshot: null,
+  lastMongoSyncTime: 0,
+  lastLocalMtimeMs: 0,
+  pendingWritePromise: null,
+  pendingReadPromise: null,
+  mongoHasSettingsDoc: false,
+});
 
 export function getStore(): StoreData {
-  if (memoryStore) {
-    return memoryStore;
+  if (storeState.memoryStore) {
+    return storeState.memoryStore;
   }
 
   ensureDataDir();
@@ -386,7 +339,9 @@ export function getStore(): StoreData {
   if (!fs.existsSync(STORE_PATH)) {
     const initial = getInitialStore();
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
-    memoryStore = initial;
+    storeState.memoryStore = initial;
+    storeState.persistedSnapshot = structuredClone(initial);
+    storeState.lastLocalMtimeMs = fs.statSync(STORE_PATH).mtimeMs;
     return initial;
   }
 
@@ -394,206 +349,20 @@ export function getStore(): StoreData {
     const raw = fs.readFileSync(STORE_PATH, 'utf8');
     const parsed = JSON.parse(raw);
 
-    // Auto-migrate missing fields if existing store.json is from previous version
-    let needsSave = false;
-
-    if (!parsed.courses || parsed.courses.length === 0) {
-      parsed.courses = ACADEMY_COURSES.map((c) => ({
-        id: c.id,
-        slug: c.slug,
-        title: c.title,
-        shortTitle: c.shortTitle,
-        category: c.category,
-        tag: c.tag,
-        duration: c.duration,
-        modes: c.modes,
-        targetAudience: c.targetAudience,
-        description: c.description,
-        longDescription: c.longDescription || c.description,
-        campus: c.campus || 'A-9 Road, Kilinochchi',
-        admissionsStatus: c.admissionsStatus || 'Now Enrolling',
-        image: c.image,
-        curriculumHighlights: c.curriculumHighlights ? [...c.curriculumHighlights] : [],
-        modules: c.modules
-          ? c.modules.map((m) => ({
-            number: m.number,
-            title: m.title,
-            description: m.description,
-            topics: m.topics ? [...m.topics] : [],
-            durationHours: m.durationHours,
-          }))
-          : [],
-        active: true,
-        updatedAt: new Date().toISOString(),
-      }));
-      needsSave = true;
+    // Reads must never migrate, reseed, or overwrite persisted business data.
+    for (const key of ['users', 'courses', 'trainers', 'blogs', 'enquiries', 'examResults', 'events', 'stories', 'notifications']) {
+      if (!Array.isArray(parsed[key])) parsed[key] = [];
     }
-
-    if (!parsed.trainers || parsed.trainers.length === 0) {
-      parsed.trainers = ACADEMY_FACULTY_AND_STAFF.map((t) => ({
-        id: t.id,
-        name: t.name,
-        role: t.role,
-        badge: t.badge,
-        image: t.image,
-        organizationOrUniversity: t.organizationOrUniversity || 'RK International Language Academy',
-        qualifications: [...t.qualifications],
-        specialties: [...t.specialties],
-        active: true,
-        updatedAt: new Date().toISOString(),
-      }));
-      needsSave = true;
-    }
-
-    if (!parsed.blogs || parsed.blogs.length === 0) {
-      parsed.blogs = BLOG_POSTS.map((b) => ({
-        slug: b.slug,
-        title: b.title,
-        category: b.category,
-        date: b.date,
-        readTime: b.readTime,
-        author: b.author,
-        authorRole: b.authorRole,
-        image: b.image,
-        excerpt: b.excerpt,
-        content: b.excerpt,
-        published: true,
-        updatedAt: new Date().toISOString(),
-      }));
-      needsSave = true;
-    }
-
-    if (!parsed.settings.phone1) {
-      parsed.settings.phone1 = '074 0224 355';
-      needsSave = true;
-    }
-    if (!parsed.settings.phone2) {
-      parsed.settings.phone2 = '076 744 5019';
-      needsSave = true;
-    }
-
-    // Auto-enrich existing courses with full details, modules, highlights, and images
-    if (parsed.courses) {
-      for (const course of parsed.courses) {
-        const base = ACADEMY_COURSES.find((c) => c.slug === course.slug || c.id === course.id);
-        if (base) {
-          if (!course.image) {
-            course.image = base.image;
-            needsSave = true;
-          }
-          if (!course.longDescription) {
-            course.longDescription = base.longDescription || base.description;
-            needsSave = true;
-          }
-          if (!course.admissionsStatus) {
-            course.admissionsStatus = 'Now Enrolling';
-            needsSave = true;
-          }
-          if (!course.campus) {
-            course.campus = 'A-9 Road, Kilinochchi';
-            needsSave = true;
-          }
-          if (!course.tag && base.tag) {
-            course.tag = base.tag;
-            needsSave = true;
-          }
-          if (!course.shortTitle && base.shortTitle) {
-            course.shortTitle = base.shortTitle;
-            needsSave = true;
-          }
-          if (!course.curriculumHighlights || course.curriculumHighlights.length === 0) {
-            course.curriculumHighlights = base.curriculumHighlights ? [...base.curriculumHighlights] : [];
-            needsSave = true;
-          }
-          if (!course.modules || course.modules.length === 0) {
-            course.modules = base.modules
-              ? base.modules.map((m, idx) => ({
-                number: m.number || `Module ${idx + 1}`,
-                title: m.title || '',
-                description: m.description || '',
-                topics: m.topics || [],
-                durationHours: m.durationHours,
-              }))
-              : [];
-            needsSave = true;
-          }
-        }
-      }
-    }
-
-    if (!parsed.settings.logoUrl) {
-      parsed.settings.logoUrl = R2_MEDIA.brand.logo;
-      needsSave = true;
-    }
-    if (!parsed.settings.watermarkUrl) {
-      parsed.settings.watermarkUrl = R2_MEDIA.brand.watermark;
-      needsSave = true;
-    }
-    if (!parsed.settings.heroClassroomUrl) {
-      parsed.settings.heroClassroomUrl = R2_MEDIA.brand.heroClassroom;
-      needsSave = true;
-    }
-    if (!parsed.settings.campusImageUrl) {
-      parsed.settings.campusImageUrl = R2_MEDIA.brand.campusWorkshop;
-      needsSave = true;
-    }
-    if (
-      !Array.isArray(parsed.examResults) ||
-      parsed.examResults.some(
-        (r: any) =>
-          r.id === 'res-1' ||
-          (typeof r.scorecardImage === 'string' && r.scorecardImage.startsWith('/images/'))
-      )
-    ) {
-      parsed.examResults = [...INITIAL_EXAM_RESULTS];
-      needsSave = true;
-    }
-    if (
-      !Array.isArray(parsed.events) ||
-      parsed.events.some(
-        (e: any) =>
-          e.id === 'evt-1' ||
-          (typeof e.image === 'string' && e.image.startsWith('/images/'))
-      )
-    ) {
-      parsed.events = [...INITIAL_ACADEMY_EVENTS];
-      needsSave = true;
-    }
-    if (
-      !Array.isArray(parsed.stories) ||
-      parsed.stories.some(
-        (s: any) =>
-          s.id === 'sty-1' ||
-          (typeof s.handwrittenImage === 'string' && s.handwrittenImage.startsWith('/images/')) ||
-          (typeof s.avatar === 'string' && s.avatar.startsWith('/images/'))
-      )
-    ) {
-      parsed.stories = [...INITIAL_STUDENT_STORIES];
-      needsSave = true;
-    }
-    if (!Array.isArray(parsed.notifications)) {
-      parsed.notifications = [];
-      needsSave = true;
-    }
-
-    if (needsSave) {
-      fs.writeFileSync(STORE_PATH, JSON.stringify(parsed, null, 2), 'utf8');
-    }
-
-    memoryStore = parsed;
-    return memoryStore!;
+    storeState.memoryStore = parsed;
+    storeState.persistedSnapshot = structuredClone(parsed);
+    storeState.lastLocalMtimeMs = fs.statSync(STORE_PATH).mtimeMs;
+    return storeState.memoryStore!;
   } catch (err) {
-    console.error('[Store] Failed to read store file, falling back to initial seed:', err);
-    const initial = getInitialStore();
-    memoryStore = initial;
-    return initial;
+    throw new Error('Unable to read persisted store', { cause: err });
   }
 }
 
-let lastMongoSyncTime = 0;
 const SYNC_TTL_MS = 15000;
-let pendingWritePromise: Promise<void> | null = null;
-let pendingReadPromise: Promise<StoreData> | null = null;
 
 function stripMongoDoc<T extends object>(doc: T): T {
   if (!doc || typeof doc !== 'object') return doc;
@@ -618,125 +387,186 @@ export type StoreCollectionKey =
   | 'stories'
   | 'notifications';
 
-async function syncStoreToMongoDB(store: StoreData, onlyCollection?: StoreCollectionKey) {
-  try {
-    const mongooseInstance = await connectToDatabase();
-    if (!mongooseInstance || !mongooseInstance.connection?.db) return;
-    const db = mongooseInstance.connection.db;
+const collectionNames: Record<StoreCollectionKey, string> = {
+  settings: 'settings', courses: 'courses', trainers: 'trainers', blogs: 'blogs',
+  users: 'users', enquiries: 'enquiries', examResults: 'examresults',
+  events: 'events', stories: 'stories', notifications: 'notifications',
+};
 
-    const shouldSync = (key: StoreCollectionKey) => !onlyCollection || onlyCollection === key;
-    const tasks: Promise<unknown>[] = [];
+function cleanForStorage<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
 
-    if (shouldSync('settings') && store.settings) {
-      tasks.push(
-        db.collection('settings').replaceOne(
-          {},
-          { ...stripMongoDoc(store.settings), updatedAt: new Date().toISOString() },
-          { upsert: true }
-        )
-      );
-    }
-
-    const syncArrayCollection = async <T extends object>(collectionName: string, items: T[] | undefined) => {
-      if (!items) return;
-      const col = db.collection(collectionName);
-      await col.deleteMany({});
-      if (items.length > 0) {
-        await col.insertMany(stripMongoIds(items));
+function acquireFileLock(lockPath: string): number {
+  const maxAttempts = 20;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return fs.openSync(lockPath, 'wx', 0o600);
+    } catch (err: unknown) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code !== 'EEXIST') throw err;
+      try {
+        const stats = fs.statSync(lockPath);
+        if (Date.now() - stats.mtimeMs > 30000) {
+          fs.unlinkSync(lockPath);
+          continue;
+        }
+      } catch {
+        continue;
       }
-    };
+      const waitUntil = Date.now() + 25;
+      while (Date.now() < waitUntil) {
+        // brief spin wait for concurrent local lock release
+      }
+    }
+  }
+  throw new Error('Storage is busy. Please retry.');
+}
 
-    if (shouldSync('courses')) {
-      tasks.push(syncArrayCollection('courses', store.courses));
+async function persistChanges(before: StoreData, after: StoreData, key?: StoreCollectionKey) {
+  if (!process.env.MONGODB_URI) {
+    if (process.env.VERCEL) {
+      throw new Error('MONGODB_URI is required for durable persistence on Vercel.');
     }
-    if (shouldSync('trainers')) {
-      tasks.push(syncArrayCollection('trainers', store.trainers));
+    ensureDataDir();
+    const lock = `${STORE_PATH}.lock`;
+    const descriptor = acquireFileLock(lock);
+    try {
+      const current = fs.existsSync(STORE_PATH)
+        ? (JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) as StoreData)
+        : ({} as StoreData);
+      const keys = key ? [key] : Object.keys(collectionNames) as StoreCollectionKey[];
+      for (const name of keys) {
+        if (JSON.stringify(current[name] ?? []) !== JSON.stringify(before[name] ?? [])) {
+          throw new Error('Storage changed concurrently. Reload and retry.');
+        }
+      }
+      const merged = key ? { ...current, [key]: after[key] } : after;
+      const temporary = `${STORE_PATH}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(temporary, JSON.stringify(merged, null, 2), { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(temporary, STORE_PATH);
+      storeState.lastLocalMtimeMs = fs.statSync(STORE_PATH).mtimeMs;
+    } finally {
+      try {
+        fs.closeSync(descriptor);
+      } finally {
+        if (fs.existsSync(lock)) fs.unlinkSync(lock);
+      }
     }
-    if (shouldSync('blogs')) {
-      tasks.push(syncArrayCollection('blogs', store.blogs));
-    }
-    if (shouldSync('users')) {
-      tasks.push(syncArrayCollection('users', store.users));
-    }
-    if (shouldSync('enquiries')) {
-      tasks.push(syncArrayCollection('enquiries', store.enquiries));
-    }
-    if (shouldSync('examResults')) {
-      tasks.push(syncArrayCollection('examresults', store.examResults));
-    }
-    if (shouldSync('events')) {
-      tasks.push(syncArrayCollection('events', store.events));
-    }
-    if (shouldSync('stories')) {
-      tasks.push(syncArrayCollection('stories', store.stories));
-    }
-    if (shouldSync('notifications')) {
-      tasks.push(syncArrayCollection('notifications', store.notifications));
-    }
-
-    await Promise.all(tasks);
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn('[Store] MongoDB async sync notice:', msg);
+    return;
+  }
+  const connection = await connectToDatabase();
+  if (!connection?.connection.db) throw new Error('Database unavailable; changes were not saved.');
+  const db = connection.connection.db;
+  const session = await connection.startSession();
+  try {
+    await session.withTransaction(async () => {
+      for (const name of key ? [key] : Object.keys(collectionNames) as StoreCollectionKey[]) {
+        const collection = db.collection(collectionNames[name]);
+        if (name === 'settings') {
+          const nextSettings = cleanForStorage(after.settings);
+          if (!storeState.mongoHasSettingsDoc) {
+            const count = await collection.countDocuments({}, { session });
+            if (count === 0) {
+              await collection.insertOne({ ...nextSettings, _id: 'academy_settings' as never }, { session });
+              storeState.mongoHasSettingsDoc = true;
+              continue;
+            }
+          }
+          const result = await collection.replaceOne(
+            { ...cleanForStorage(before.settings) }, { ...nextSettings }, { session }
+          );
+          if (!result.matchedCount) throw new Error('Settings changed concurrently. Reload and retry.');
+          storeState.mongoHasSettingsDoc = true;
+          continue;
+        }
+        const oldItems = cleanForStorage((before[name] || []) as unknown as Record<string, unknown>[]);
+        const newItems = cleanForStorage((after[name] || []) as unknown as Record<string, unknown>[]);
+        const identity = name === 'blogs' ? 'slug' : 'id';
+        const oldById = new Map(oldItems.map(item => [item[identity], item]));
+        const newById = new Map(newItems.map(item => [item[identity], item]));
+        for (const item of newItems) {
+          const previous = oldById.get(item[identity]);
+          if (!previous) {
+            await collection.insertOne({ ...item, _id: String(item[identity]) as never }, { session });
+          } else if (JSON.stringify(previous) !== JSON.stringify(item)) {
+            const result = await collection.replaceOne({ ...previous }, { ...item }, { session });
+            if (!result.matchedCount) throw new Error('Record changed concurrently. Reload and retry.');
+          }
+        }
+        for (const item of oldItems) {
+          if (!newById.has(item[identity])) {
+            const result = await collection.deleteOne({ ...item }, { session });
+            if (!result.deletedCount) throw new Error('Record changed concurrently. Reload and retry.');
+          }
+        }
+      }
+    });
+  } finally {
+    await session.endSession();
   }
 }
 
 export async function waitForStorePersistence(): Promise<void> {
-  if (pendingWritePromise) {
-    try {
-      await pendingWritePromise;
-    } catch {
-      // Errors are logged inside syncStoreToMongoDB
-    }
+  const write = storeState.pendingWritePromise;
+  if (!write) return;
+  try {
+    await write;
+  } catch (error) {
+    storeState.memoryStore = null;
+    storeState.persistedSnapshot = null;
+    storeState.lastMongoSyncTime = 0;
+    throw error;
+  } finally {
+    if (storeState.pendingWritePromise === write) storeState.pendingWritePromise = null;
   }
 }
 
 export function saveStore(store: StoreData, onlyCollection?: StoreCollectionKey) {
-  memoryStore = store;
-  ensureDataDir();
-  try {
-    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
-  } catch (err) {
-    console.error('[Store] Failed to persist store to file:', err);
-  }
-  // Sync to MongoDB Atlas (callers in serverless routes should await waitForStorePersistence())
-  lastMongoSyncTime = Date.now();
-  const prevWrite = pendingWritePromise || Promise.resolve();
-  const writeOp = prevWrite
-    .catch(() => { })
-    .then(() => syncStoreToMongoDB(store, onlyCollection))
-    .catch(() => { })
-    .finally(() => {
-      if (pendingWritePromise === writeOp) {
-        pendingWritePromise = null;
+  const before = structuredClone(storeState.persistedSnapshot || store);
+  const after = onlyCollection
+    ? {
+        ...structuredClone(before),
+        [onlyCollection]: structuredClone(store[onlyCollection]),
       }
-    });
-  pendingWritePromise = writeOp;
+    : structuredClone(store);
+  storeState.persistedSnapshot = after;
+  storeState.memoryStore = store;
+  const previous = storeState.pendingWritePromise || Promise.resolve();
+  const write = previous.then(() => persistChanges(before, after, onlyCollection));
+  storeState.pendingWritePromise = write;
+  // Keep the rejection observable by waitForStorePersistence without an unhandled rejection.
+  void write.catch(() => { storeState.lastMongoSyncTime = 0; });
 }
 
 export async function syncFromMongoDBIfNeeded(force = false): Promise<StoreData> {
-  if (pendingWritePromise) {
-    try {
-      await pendingWritePromise;
-    } catch {
-      // Ignore write error so read can still proceed safely
+  if (storeState.pendingWritePromise) await waitForStorePersistence();
+
+  if (!process.env.MONGODB_URI) {
+    const mtimeMs = fs.existsSync(STORE_PATH) ? fs.statSync(STORE_PATH).mtimeMs : 0;
+    if (force || !storeState.memoryStore || mtimeMs !== storeState.lastLocalMtimeMs) {
+      storeState.memoryStore = null;
     }
+    const localStore = getStore();
+    storeState.lastMongoSyncTime = Date.now();
+    return localStore;
   }
 
-  if (!force && memoryStore && Date.now() - lastMongoSyncTime < SYNC_TTL_MS) {
-    return memoryStore;
+  if (!force && storeState.memoryStore && Date.now() - storeState.lastMongoSyncTime < SYNC_TTL_MS) {
+    return storeState.memoryStore;
   }
 
-  if (pendingReadPromise) {
-    return pendingReadPromise;
+  if (storeState.pendingReadPromise) {
+    return storeState.pendingReadPromise;
   }
 
-  pendingReadPromise = (async () => {
+  storeState.pendingReadPromise = (async () => {
     const localStore = getStore();
     try {
       const mongooseInstance = await connectToDatabase();
       if (!mongooseInstance || !mongooseInstance.connection?.db) {
-        lastMongoSyncTime = Date.now();
+        if (process.env.MONGODB_URI) throw new Error('Configured database unavailable.');
+        storeState.lastMongoSyncTime = Date.now();
         return localStore;
       }
 
@@ -769,202 +599,30 @@ export async function syncFromMongoDBIfNeeded(force = false): Promise<StoreData>
         ...localStore,
       };
 
-      if (mongoSettings) {
-        const cleanedSettings = stripMongoDoc(mongoSettings) as Partial<AcademySettings> & { updatedAt?: string };
-        delete cleanedSettings.updatedAt;
-        const phone1 = cleanedSettings.phone1 || localStore.settings.phone1 || '074 0224 355';
-        const phone2 = cleanedSettings.phone2 || localStore.settings.phone2 || '076 744 5019';
-        nextStore.settings = {
-          ...localStore.settings,
-          ...cleanedSettings,
-          phone1,
-          phone2,
-          phone: cleanedSettings.phone || `${phone1} / ${phone2}`,
-          logoUrl: cleanedSettings.logoUrl || localStore.settings.logoUrl || R2_MEDIA.brand.logo,
-          watermarkUrl: cleanedSettings.watermarkUrl || localStore.settings.watermarkUrl || R2_MEDIA.brand.watermark,
-          heroClassroomUrl:
-            cleanedSettings.heroClassroomUrl || localStore.settings.heroClassroomUrl || R2_MEDIA.brand.heroClassroom,
-          campusImageUrl:
-            cleanedSettings.campusImageUrl || localStore.settings.campusImageUrl || R2_MEDIA.brand.campusWorkshop,
-        };
-      }
-
-      if (mongoCourses.length > 0) {
-        nextStore.courses = stripMongoIds(mongoCourses).map((doc) => {
-          const c = doc as unknown as AdminCourse;
-          const base = ACADEMY_COURSES.find((b) => b.slug === c.slug || b.id === c.id);
-          return {
-            ...c,
-            image: c.image || base?.image || R2_MEDIA.courses.ieltsUkvi,
-            longDescription: c.longDescription || base?.longDescription || c.description,
-            admissionsStatus: c.admissionsStatus || base?.admissionsStatus || 'Now Enrolling',
-            campus: c.campus || base?.campus || 'A-9 Road, Kilinochchi',
-            curriculumHighlights:
-              c.curriculumHighlights && c.curriculumHighlights.length > 0
-                ? c.curriculumHighlights
-                : base?.curriculumHighlights || [],
-            modules:
-              c.modules && c.modules.length > 0
-                ? c.modules
-                : base?.modules?.map((m, idx) => ({
-                  number: m.number || `Module ${idx + 1}`,
-                  title: m.title || '',
-                  description: m.description || '',
-                  topics: m.topics || [],
-                  durationHours: m.durationHours,
-                })) || [],
-          };
-        });
-      }
-
-      if (mongoTrainers.length > 0) {
-        nextStore.trainers = stripMongoIds(mongoTrainers).map((doc) => {
-          const t = doc as unknown as AdminTrainer;
-          return {
-            ...t,
-            image: t.image || R2_MEDIA.trainers.nepethika,
-          };
-        });
-      }
-
-      if (mongoBlogs.length > 0) {
-        nextStore.blogs = stripMongoIds(mongoBlogs).map((doc) => {
-          const b = doc as unknown as AdminBlog;
-          return {
-            ...b,
-            image: b.image || R2_MEDIA.courses.ieltsUkvi,
-          };
-        });
-      }
-
-      if (mongoUsers.length > 0) {
-        nextStore.users = stripMongoIds(mongoUsers) as unknown as AdminUser[];
-      }
-
-      if (mongoEnquiries.length > 0) {
-        nextStore.enquiries = stripMongoIds(mongoEnquiries) as unknown as InquiryItem[];
-      }
-
-      if (mongoExamResults.length > 0) {
-        if (
-          mongoExamResults.some(
-            (r: any) =>
-              r.id === 'res-1' ||
-              r.id === 'res-2' ||
-              (typeof r.scorecardImage === 'string' && r.scorecardImage.startsWith('/images/'))
-          )
-        ) {
-          nextStore.examResults = [...INITIAL_EXAM_RESULTS];
-          try {
-            const col = db.collection('examresults');
-            await col.deleteMany({});
-            await col.insertMany(stripMongoIds(INITIAL_EXAM_RESULTS));
-            console.log('[Store] Auto-migrated 7 official exam scorecards (Cloudflare R2) to MongoDB Atlas');
-          } catch (migrateErr) {
-            console.warn('[Store] Mongo migration error for examresults:', migrateErr);
-          }
-        } else {
-          nextStore.examResults = stripMongoIds(mongoExamResults) as unknown as ExamResultItem[];
-        }
-      } else {
-        nextStore.examResults = [...INITIAL_EXAM_RESULTS];
-        try {
-          const col = db.collection('examresults');
-          await col.insertMany(stripMongoIds(INITIAL_EXAM_RESULTS));
-        } catch {
-          // ignore
-        }
-      }
-
-      if (mongoEvents.length > 0) {
-        if (
-          mongoEvents.some(
-            (e: any) =>
-              e.id === 'evt-1' ||
-              (typeof e.image === 'string' && e.image.startsWith('/images/'))
-          )
-        ) {
-          nextStore.events = [...INITIAL_ACADEMY_EVENTS];
-          try {
-            const col = db.collection('events');
-            await col.deleteMany({});
-            await col.insertMany(stripMongoIds(INITIAL_ACADEMY_EVENTS));
-            console.log('[Store] Auto-migrated 10 authentic Academy Events & Workshops (Cloudflare R2) to MongoDB Atlas');
-          } catch (migrateErr) {
-            console.warn('[Store] Mongo migration error for events:', migrateErr);
-          }
-        } else {
-          nextStore.events = stripMongoIds(mongoEvents) as unknown as AcademyEventItem[];
-        }
-      } else {
-        nextStore.events = [...INITIAL_ACADEMY_EVENTS];
-        try {
-          const col = db.collection('events');
-          await col.insertMany(stripMongoIds(INITIAL_ACADEMY_EVENTS));
-        } catch {
-          // ignore
-        }
-      }
-
-      if (mongoStories.length > 0) {
-        if (
-          mongoStories.some(
-            (s: any) =>
-              s.id === 'sty-1' ||
-              (typeof s.handwrittenImage === 'string' && s.handwrittenImage.startsWith('/images/')) ||
-              (typeof s.avatar === 'string' && s.avatar.startsWith('/images/'))
-          )
-        ) {
-          nextStore.stories = [...INITIAL_STUDENT_STORIES];
-          try {
-            const col = db.collection('stories');
-            await col.deleteMany({});
-            await col.insertMany(stripMongoIds(INITIAL_STUDENT_STORIES));
-            console.log('[Store] Auto-migrated 18 handwritten reviews (Cloudflare R2) to MongoDB Atlas');
-          } catch (migrateErr) {
-            console.warn('[Store] Mongo migration error:', migrateErr);
-          }
-        } else {
-          nextStore.stories = stripMongoIds(mongoStories) as unknown as StudentStoryItem[];
-        }
-      } else {
-        nextStore.stories = [...INITIAL_STUDENT_STORIES];
-        try {
-          const col = db.collection('stories');
-          await col.insertMany(stripMongoIds(INITIAL_STUDENT_STORIES));
-        } catch {
-          // ignore
-        }
-      }
-
-      if (mongoNotifications.length > 0) {
-        nextStore.notifications = (stripMongoIds(mongoNotifications) as unknown as AdminNotification[]).sort(
-          (a: AdminNotification, b: AdminNotification) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-      }
-
-      memoryStore = nextStore;
-      lastMongoSyncTime = Date.now();
-
-      try {
-        ensureDataDir();
-        fs.writeFileSync(STORE_PATH, JSON.stringify(nextStore, null, 2), 'utf8');
-      } catch {
-        // Ignore disk write failure on read-only environments
-      }
+      storeState.mongoHasSettingsDoc = Boolean(mongoSettings);
+      if (mongoSettings) nextStore.settings = stripMongoDoc(mongoSettings) as unknown as AcademySettings;
+      nextStore.courses = stripMongoIds(mongoCourses) as unknown as AdminCourse[];
+      nextStore.trainers = stripMongoIds(mongoTrainers) as unknown as AdminTrainer[];
+      nextStore.blogs = stripMongoIds(mongoBlogs) as unknown as AdminBlog[];
+      nextStore.users = stripMongoIds(mongoUsers) as unknown as AdminUser[];
+      nextStore.enquiries = stripMongoIds(mongoEnquiries) as unknown as InquiryItem[];
+      nextStore.examResults = stripMongoIds(mongoExamResults) as unknown as ExamResultItem[];
+      nextStore.events = stripMongoIds(mongoEvents) as unknown as AcademyEventItem[];
+      nextStore.stories = stripMongoIds(mongoStories) as unknown as StudentStoryItem[];
+      nextStore.notifications = stripMongoIds(mongoNotifications) as unknown as AdminNotification[];
+      storeState.memoryStore = nextStore;
+      storeState.persistedSnapshot = structuredClone(nextStore);
+      storeState.lastMongoSyncTime = Date.now();
 
       return nextStore;
     } catch (err) {
-      console.warn('[Store] MongoDB async read notice:', err instanceof Error ? err.message : String(err));
-      lastMongoSyncTime = Date.now();
-      return localStore;
+      throw new Error('Unable to load authoritative storage', { cause: err });
     } finally {
-      pendingReadPromise = null;
+      storeState.pendingReadPromise = null;
     }
   })();
 
-  return pendingReadPromise;
+  return storeState.pendingReadPromise;
 }
 
 // --- USER OPERATIONS ---
@@ -1053,8 +711,12 @@ export function updateAdminUser(
     return { success: false, error: 'User not found.' };
   }
 
-  if (user.username === 'superadmin' && updates.active === false) {
-    return { success: false, error: 'Cannot deactivate the primary superadmin account.' };
+  const activeSuperAdmins = store.users.filter((u) => u.role === 'superadmin' && u.active);
+  const isLastActiveSuperAdmin =
+    user.role === 'superadmin' && user.active && activeSuperAdmins.length <= 1;
+
+  if (isLastActiveSuperAdmin && (updates.active === false || updates.role === 'staff')) {
+    return { success: false, error: 'Cannot deactivate or demote the last active superadmin account.' };
   }
 
   if (updates.name !== undefined) user.name = updates.name.trim();
@@ -1102,8 +764,12 @@ export function deleteAdminUser(id: string): { success: boolean; error?: string 
   }
 
   const user = store.users[userIndex];
-  if (user.username === 'superadmin') {
-    return { success: false, error: 'The primary superadmin account cannot be deleted.' };
+  const activeSuperAdmins = store.users.filter((u) => u.role === 'superadmin' && u.active);
+  if (user.role === 'superadmin' && (!user.active || activeSuperAdmins.length <= 1)) {
+    const remainingSuperAdmins = store.users.filter((u) => u.id !== id && u.role === 'superadmin' && u.active);
+    if (remainingSuperAdmins.length === 0) {
+      return { success: false, error: 'The last active superadmin account cannot be deleted.' };
+    }
   }
 
   store.users.splice(userIndex, 1);
@@ -1113,39 +779,215 @@ export function deleteAdminUser(id: string): { success: boolean; error?: string 
 
 // --- SETTINGS OPERATIONS ---
 export function getAcademySettings(): AcademySettings {
-  const settings = getStore().settings;
-  if (!settings.phone1) settings.phone1 = '074 0224 355';
-  if (!settings.phone2) settings.phone2 = '076 744 5019';
-  if (!settings.phone) settings.phone = `${settings.phone1} / ${settings.phone2}`;
-  if (!settings.logoUrl) settings.logoUrl = R2_MEDIA.brand.logo;
-  if (!settings.watermarkUrl) settings.watermarkUrl = R2_MEDIA.brand.watermark;
-  if (!settings.heroClassroomUrl) settings.heroClassroomUrl = R2_MEDIA.brand.heroClassroom;
-  if (!settings.campusImageUrl) settings.campusImageUrl = R2_MEDIA.brand.campusWorkshop;
-  return settings;
+  const settings = getStore().settings || ({} as Partial<AcademySettings>);
+  const phone1 = settings.phone1 || '074 0224 355';
+  const phone2 = settings.phone2 || '076 744 5019';
+  return {
+    ...settings,
+    maxAdmins: MAX_ADMIN_ACCOUNTS,
+    academyName: settings.academyName || 'RK International Language Academy',
+    tagline: settings.tagline || 'The Way of Success - IELTS & English Academy',
+    phone1,
+    phone2,
+    phone: settings.phone || `${phone1} / ${phone2}`,
+    whatsapp: settings.whatsapp || '94740224355',
+    email: settings.email || 'rkacademykili@gmail.com',
+    address: settings.address || 'A-9 Road, Near Theresamma Kovil, Kilinochchi',
+    officeHours: settings.officeHours || 'Monday – Saturday: 8:30 AM – 6:00 PM',
+    announcement: settings.announcement || '',
+    logoUrl: settings.logoUrl || R2_MEDIA.brand.logo,
+    watermarkUrl: settings.watermarkUrl || R2_MEDIA.brand.watermark,
+    heroClassroomUrl: settings.heroClassroomUrl || R2_MEDIA.brand.heroClassroom,
+    campusImageUrl: settings.campusImageUrl || R2_MEDIA.brand.campusWorkshop,
+  };
 }
 
 export function updateAcademySettings(updates: Partial<AcademySettings>): AcademySettings {
   const store = getStore();
-  const p1 = updates.phone1 || store.settings.phone1 || '074 0224 355';
-  const p2 = updates.phone2 || store.settings.phone2 || '076 744 5019';
+  const allowedKeys: (keyof AcademySettings)[] = [
+    'academyName',
+    'tagline',
+    'phone',
+    'phone1',
+    'phone2',
+    'whatsapp',
+    'email',
+    'address',
+    'officeHours',
+    'announcement',
+    'logoUrl',
+    'watermarkUrl',
+    'heroClassroomUrl',
+    'campusImageUrl',
+  ];
+  const sanitized: Partial<AcademySettings> = {};
+  for (const key of allowedKeys) {
+    const val = updates[key];
+    if (typeof val === 'string') {
+      (sanitized as Record<string, string>)[key] = val.trim();
+    }
+  }
+  const p1 = sanitized.phone1 || store.settings.phone1 || '074 0224 355';
+  const p2 = sanitized.phone2 || store.settings.phone2 || '076 744 5019';
 
   store.settings = {
     ...store.settings,
-    ...updates,
+    ...sanitized,
+    maxAdmins: MAX_ADMIN_ACCOUNTS,
     phone1: p1,
     phone2: p2,
-    phone: updates.phone || `${p1} / ${p2}`,
+    phone: sanitized.phone || `${p1} / ${p2}`,
   };
   saveStore(store, 'settings');
   return store.settings;
 }
 
 // --- ENQUIRIES OPERATIONS ---
+export function formatRegistrationNumber(year: number, seq: number): string {
+  return `RK-${year}-${String(seq).padStart(4, '0')}`;
+}
+
+export function isValidSequentialRegNo(regNo?: string): boolean {
+  return Boolean(regNo && /^RK-\d{4}-\d{4,}$/.test(regNo.trim()));
+}
+
+function computeNextRegistrationSeq(store: StoreData, year: number): number {
+  const currentSeq =
+    typeof store.settings.lastRegistrationSeq === 'number' &&
+    Number.isFinite(store.settings.lastRegistrationSeq) &&
+    store.settings.lastRegistrationSeq >= 0
+      ? Math.floor(store.settings.lastRegistrationSeq)
+      : 0;
+
+  const existingRegNos = new Set(
+    (store.enquiries || []).map((e) => e.regNo).filter((v): v is string => Boolean(v))
+  );
+
+  let nextSeq = currentSeq + 1;
+  while (existingRegNos.has(formatRegistrationNumber(year, nextSeq))) {
+    nextSeq += 1;
+  }
+  return nextSeq;
+}
+
+export function previewNextRegistrationNumber(): string {
+  const store = getStore();
+  const year = new Date().getFullYear();
+  const nextSeq = computeNextRegistrationSeq(store, year);
+  return formatRegistrationNumber(year, nextSeq);
+}
+
+export function allocateNextRegistrationNumber(): string {
+  const store = getStore();
+  const year = new Date().getFullYear();
+  const nextSeq = computeNextRegistrationSeq(store, year);
+  store.settings.lastRegistrationSeq = nextSeq;
+  saveStore(store, 'settings');
+  return formatRegistrationNumber(year, nextSeq);
+}
+
+// Reconcile pre-fix legacy/UUID regNos on existing records:
+// - One-time repair compacts any gapped numbers (e.g. 0001, 0013, 0014 -> 0001, 0002, 0003) and resets lastRegistrationSeq.
+// - Enrolled records with invalid/UUID regNos receive the next sequential RK-YYYY-0001 number.
+// - Non-enrolled records have premature regNos cleared until marked as "enrolled".
+export function normalizeLegacyRegistrationNumbers(): boolean {
+  const store = getStore();
+  let enquiriesChanged = false;
+  let settingsChanged = false;
+
+  if (!store.settings.registrationSeqRepaired) {
+    const enrolled = store.enquiries.filter((e) => e.status === 'enrolled');
+    const parseSeq = (regNo?: string) => {
+      const m = regNo?.match(/^RK-\d{4}-(\d+)$/);
+      return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+    };
+
+    // Preserve existing assignment order (e.g. 0001 first, then 0013, 0014) then fallback to createdAt
+    enrolled.sort((a, b) => {
+      const diff = parseSeq(a.regNo) - parseSeq(b.regNo);
+      if (diff !== 0) return diff;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+
+    let seq = 0;
+    for (const enq of enrolled) {
+      seq += 1;
+      const yearMatch = enq.regNo?.match(/^RK-(\d{4})-/);
+      const year = yearMatch ? Number(yearMatch[1]) : new Date(enq.createdAt).getFullYear();
+      const targetRegNo = formatRegistrationNumber(year, seq);
+      if (enq.regNo !== targetRegNo) {
+        enq.regNo = targetRegNo;
+        enquiriesChanged = true;
+      }
+    }
+
+    for (const enq of store.enquiries) {
+      if (enq.status !== 'enrolled' && enq.regNo) {
+        delete enq.regNo;
+        enquiriesChanged = true;
+      }
+    }
+
+    store.settings.lastRegistrationSeq = seq;
+    store.settings.registrationSeqRepaired = true;
+    settingsChanged = true;
+  } else {
+    const chronological = [...store.enquiries].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+
+    for (const enq of chronological) {
+      if (enq.status === 'enrolled') {
+        if (!isValidSequentialRegNo(enq.regNo)) {
+          enq.regNo = allocateNextRegistrationNumber();
+          enquiriesChanged = true;
+        }
+      } else if (enq.regNo) {
+        delete enq.regNo;
+        enquiriesChanged = true;
+      }
+    }
+  }
+
+  if (settingsChanged) {
+    saveStore(store, 'settings');
+  }
+  if (enquiriesChanged) {
+    saveStore(store, 'enquiries');
+  }
+  return settingsChanged || enquiriesChanged;
+}
+
 export function getAllEnquiries(): InquiryItem[] {
   const store = getStore();
   return [...store.enquiries].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
+}
+
+export function findRecentDuplicateRegistration(params: {
+  email: string;
+  phone: string;
+  coursePreference: string;
+  windowMs?: number;
+}): InquiryItem | undefined {
+  const store = getStore();
+  const windowMs = params.windowMs ?? 120_000;
+  const now = Date.now();
+  const normEmail = params.email.trim().toLowerCase();
+  const normPhone = params.phone.replace(/\D/g, '');
+  const normCourse = params.coursePreference.trim().toLowerCase();
+
+  return (store.enquiries || []).find((e) => {
+    if (e.type !== 'register') return false;
+    const age = now - new Date(e.createdAt).getTime();
+    if (!Number.isFinite(age) || age < 0 || age > windowMs) return false;
+    return (
+      (e.email || '').trim().toLowerCase() === normEmail &&
+      (e.phone || '').replace(/\D/g, '') === normPhone &&
+      (e.coursePreference || '').trim().toLowerCase() === normCourse
+    );
+  });
 }
 
 export function addEnquiry(item: Omit<InquiryItem, 'id' | 'createdAt' | 'notes' | 'status'>): InquiryItem {
@@ -1173,6 +1015,13 @@ export function updateEnquiryStatus(
   if (!enq) return { success: false };
 
   enq.status = status;
+
+  // Assign official sequential Registration No ONLY when admin marks the student as Enrolled
+  // Also replace any legacy non-sequential/UUID regNo (e.g. RK-2026-D805...)
+  if (status === 'enrolled' && !isValidSequentialRegNo(enq.regNo)) {
+    enq.regNo = allocateNextRegistrationNumber();
+  }
+
   if (newNote && newNote.text.trim()) {
     enq.notes.push({
       id: `note_${Date.now()}`,
@@ -1196,6 +1045,10 @@ export function updateEnquiryFull(
   if (!enq) return { success: false };
 
   Object.assign(enq, updates);
+
+  if (enq.status === 'enrolled' && !isValidSequentialRegNo(enq.regNo)) {
+    enq.regNo = allocateNextRegistrationNumber();
+  }
 
   if (newNote && newNote.text.trim()) {
     enq.notes.push({
@@ -1248,7 +1101,7 @@ export function getLiveCourseBySlug(slug: string): CourseDetail | undefined {
     (c) => c.slug.toLowerCase() === matchedSlug || c.id === matchedSlug
   );
 
-  if (!storedCourse && !baseCourse) return undefined;
+  if (!storedCourse || storedCourse.active === false) return undefined;
 
   const base = baseCourse || ({} as Partial<CourseDetail>);
   const stored = storedCourse || ({} as Partial<AdminCourse>);
@@ -1296,11 +1149,14 @@ export function createCourse(data: Omit<AdminCourse, 'id' | 'updatedAt'>): Admin
   const store = getStore();
   if (!store.courses) store.courses = [];
 
-  const slug = data.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const slug = data.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || `course-${Date.now()}`;
+  if (store.courses.some((c) => c.slug.toLowerCase() === slug)) {
+    throw new Error('A course with this slug already exists.');
+  }
   const newCourse: AdminCourse = {
     ...data,
-    id: `course_${Date.now()}`,
-    slug: slug || `course-${Date.now()}`,
+    id: `course_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    slug,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1316,9 +1172,24 @@ export function updateCourse(id: string, updates: Partial<AdminCourse>): AdminCo
   const index = store.courses.findIndex((c) => c.id === id || c.slug === id);
   if (index === -1) return null;
 
+  const existing = store.courses[index];
+  const nextSlug =
+    typeof updates.slug === 'string' && updates.slug.trim()
+      ? updates.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      : existing.slug;
+
+  if (
+    nextSlug !== existing.slug &&
+    store.courses.some((c, i) => i !== index && c.slug.toLowerCase() === nextSlug)
+  ) {
+    throw new Error('A course with this slug already exists.');
+  }
+
   store.courses[index] = {
-    ...store.courses[index],
+    ...existing,
     ...updates,
+    id: existing.id,
+    slug: nextSlug,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1404,10 +1275,13 @@ export function createBlog(data: Omit<AdminBlog, 'updatedAt'>): AdminBlog {
   const store = getStore();
   if (!store.blogs) store.blogs = [];
 
-  const slug = data.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const slug = data.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || `post-${Date.now()}`;
+  if (store.blogs.some((b) => b.slug.toLowerCase() === slug)) {
+    throw new Error('An article with this slug already exists.');
+  }
   const newBlog: AdminBlog = {
     ...data,
-    slug: slug || `post-${Date.now()}`,
+    slug,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1423,9 +1297,11 @@ export function updateBlog(slug: string, updates: Partial<AdminBlog>): AdminBlog
   const index = store.blogs.findIndex((b) => b.slug === slug);
   if (index === -1) return null;
 
+  const existing = store.blogs[index];
   store.blogs[index] = {
-    ...store.blogs[index],
+    ...existing,
     ...updates,
+    slug: existing.slug,
     updatedAt: new Date().toISOString(),
   };
 
@@ -1460,7 +1336,7 @@ export function addExamResult(data: Omit<ExamResultItem, 'id'>): ExamResultItem 
 
   const newItem: ExamResultItem = {
     ...data,
-    id: `res-${Date.now()}`,
+    id: `res-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
   };
 
   store.examResults.unshift(newItem);
@@ -1510,7 +1386,7 @@ export function addAcademyEvent(data: Omit<AcademyEventItem, 'id'>): AcademyEven
 
   const newItem: AcademyEventItem = {
     ...data,
-    id: `evt-${Date.now()}`,
+    id: `evt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
   };
 
   store.events.unshift(newItem);
@@ -1560,7 +1436,7 @@ export function addStudentStory(data: Omit<StudentStoryItem, 'id'>): StudentStor
 
   const newItem: StudentStoryItem = {
     ...data,
-    id: `sty-${Date.now()}`,
+    id: `sty-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
   };
 
   store.stories.unshift(newItem);
@@ -1682,7 +1558,10 @@ export function getNotificationsForUser(
     .map((n: AdminNotification) => ({
       ...n,
       isRead: Array.isArray(n.readBy) && n.readBy.includes(user.id),
-    }));
+    }))
+    .sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
 }
 
 export function markNotificationsRead(

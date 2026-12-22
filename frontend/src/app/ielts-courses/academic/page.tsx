@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -21,7 +22,8 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   await syncFromMongoDBIfNeeded();
-  const courseData = getLiveCourseBySlug('ielts-ukvi') || getCourseBySlug('ielts-ukvi');
+  const courseData = getLiveCourseBySlug('ielts-ukvi');
+  if (!courseData) notFound();
   const title = 'IELTS & UKVI (Academic & General Training) Coaching | RK International Kilinochchi';
   const description =
     courseData?.description ||
@@ -51,7 +53,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AcademicCoursePage() {
   await syncFromMongoDBIfNeeded();
   const settings = getAcademySettings();
-  const courseData = getLiveCourseBySlug('ielts-ukvi') || getCourseBySlug('ielts-ukvi');
+  const courseData = getLiveCourseBySlug('ielts-ukvi');
+  if (!courseData) notFound();
   const whatsappNum = settings.whatsapp || ACADEMY_INFO.whatsappNumber;
 
   const coreModules = [

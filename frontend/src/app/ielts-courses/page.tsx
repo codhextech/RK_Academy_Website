@@ -52,21 +52,7 @@ export default async function CoursesHubPage() {
                 : base?.modules?.length || 0,
           };
         })
-      : ACADEMY_COURSES.map((c) => ({
-          id: c.id,
-          slug: c.slug,
-          title: c.title,
-          tag: c.tag,
-          category: c.category,
-          image: c.image,
-          accentColor: c.accentColor,
-          description: c.description,
-          duration: c.duration,
-          modes: c.modes,
-          targetAudience: c.targetAudience,
-          curriculumHighlights: c.curriculumHighlights,
-          modulesCount: c.modules.length,
-        }))
+      : []
   );
 
   const whatsappNum = settings.whatsapp || ACADEMY_INFO.whatsappNumber;

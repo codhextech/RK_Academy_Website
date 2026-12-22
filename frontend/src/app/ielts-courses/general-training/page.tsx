@@ -1,7 +1,11 @@
 import React from 'react';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, Clock, MapPin, Laptop, ShieldCheck } from 'lucide-react';
 import { ACADEMY_INFO } from '@/lib/constants';
+import { getLiveCourseBySlug, syncFromMongoDBIfNeeded } from '@/lib/server/store';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   alternates: { canonical: '/ielts-courses/general-training' },
@@ -10,7 +14,12 @@ export const metadata = {
     'Target Band 7.5+ for Canada Express Entry, Australia PR, and UK Work Visas with RK International Academy in Kilinochchi and Live Online.',
 };
 
-export default function GeneralTrainingCoursePage() {
+export default async function GeneralTrainingCoursePage() {
+  await syncFromMongoDBIfNeeded();
+  const liveCourse = getLiveCourseBySlug('ielts-ukvi');
+  if (!liveCourse) {
+    notFound();
+  }
   return (
     <div className="bg-white">
       <section className="bg-gradient-to-r from-[#062343] to-[#0A3663] text-white py-8 md:py-12">

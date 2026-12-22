@@ -2,9 +2,9 @@
   "users": [
     {
       "id": "user_superadmin_01",
-      "username": "superadmin",
+      "username": "RkSuperadmin",
       "name": "Academy Director (Super Admin)",
-      "passwordHash": "$2b$10$NL3VmRY5PTEMVBooAmeG3.ukYkYcwofdA8G0h5.Psow7/PKUl3Bp.",
+      "passwordHash": "$2b$10$mtHCIbphSgLxt/mDIWHwW.ZSL0cwjItD8wPgVRUk9T9NpxSRb/gOC",
       "role": "superadmin",
       "permissions": {
         "enquiries": true,
@@ -15,7 +15,7 @@
       },
       "active": true,
       "createdAt": "2026-11-06T08:21:43.156Z",
-      "updatedAt": "2026-12-04T06:24:55.330Z"
+      "updatedAt": "2026-12-18T13:16:25.128Z"
     },
     {
       "id": "user_staff_01",
@@ -53,6 +53,37 @@
     "campusImageUrl": "https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev/uploads/campus-kilinochchi-workshop.jpg"
   },
   "enquiries": [
+    {
+      "type": "register",
+      "regNo": "RK-2026-6736",
+      "firstName": "gggggg",
+      "lastName": "ggggg",
+      "fullName": "gggggg ggggg",
+      "dob": "1999-02-10",
+      "streetAddress": "kuhyhuh",
+      "city": "Kilinochchi",
+      "stateProvince": "Northern Province",
+      "zipCode": "55555",
+      "email": "fhgftefdhg@gmail.com",
+      "phone": "+94707992740",
+      "whatsapp": "+94707992740",
+      "referral": "Social Media",
+      "courseCategory": "English, Information Technology",
+      "coursePreference": "IELTS & UKVI (Academic & General Training)",
+      "details": "hgygfhy",
+      "message": "hgygfhy",
+      "preferredMode": "offline",
+      "duration": "8 Weeks (60+ Hours)",
+      "totalFee": "Contact Admissions",
+      "paymentMethod": "Pending (Office Use)",
+      "termsAccepted": true,
+      "signature": "gfhgft",
+      "signatureDate": "2026-12-12",
+      "id": "enq_1797054047091_gex2",
+      "status": "contacted",
+      "notes": [],
+      "createdAt": "2026-12-12T05:40:47.091Z"
+    },
     {
       "id": "enq_01",
       "type": "register",
@@ -1459,6 +1490,35 @@
     }
   ],
   "notifications": [
+    {
+      "type": "admin_change",
+      "audience": "superadmin_only",
+      "title": "Lead Status Updated",
+      "message": "Front Desk Counselor (@staff) updated \"gggggg ggggg\" status to contacted",
+      "href": "/admin/enquiries",
+      "actorId": "user_staff_01",
+      "actorName": "Front Desk Counselor",
+      "actorUsername": "staff",
+      "module": "Inquiries",
+      "id": "notif_1797054117520_a4h5n",
+      "readBy": [
+        "user_superadmin_01"
+      ],
+      "createdAt": "2026-12-12T05:41:57.520Z"
+    },
+    {
+      "type": "enrollment",
+      "audience": "all_admins",
+      "title": "New Student Enrollment",
+      "message": "gggggg ggggg (RK-2026-6736) submitted for IELTS & UKVI (Academic & General Training) · In-Person",
+      "href": "/admin/enquiries",
+      "module": "Enrollment",
+      "id": "notif_1797054047098_mw6v7",
+      "readBy": [
+        "user_staff_01"
+      ],
+      "createdAt": "2026-12-12T05:40:47.098Z"
+    },
     {
       "type": "admin_change",
       "audience": "superadmin_only",

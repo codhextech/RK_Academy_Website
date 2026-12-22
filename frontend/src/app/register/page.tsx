@@ -21,7 +21,7 @@ import {
   BookOpen,
   UserCheck,
 } from 'lucide-react';
-import { ACADEMY_COURSES } from '@/lib/coursesData';
+import type { AdminCourse } from '@/lib/server/store';
 import { ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
 import {
   downloadRegistrationDocument,
@@ -29,7 +29,7 @@ import {
   PrintableRegistrationData,
 } from '@/lib/registrationPdf';
 
-function registrationCategory(course: (typeof ACADEMY_COURSES)[number]): string {
+function registrationCategory(course: AdminCourse): string {
   if (course.slug === 'diploma-in-sinhala') return 'Sinhala';
   if (course.slug === 'french-delf') return 'French';
   if (course.category === 'Information Technology') return course.category;
@@ -53,6 +53,7 @@ function isValidPhoneNumber(value: string): boolean {
 function RegisterFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [courses, setCourses] = useState<AdminCourse[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
@@ -62,13 +63,19 @@ function RegisterFormContent() {
   const [sameAsMobile, setSameAsMobile] = useState(true);
   const preselectedCourse = searchParams.get('course') || 'ielts-ukvi';
 
-  // Official Registration Serial Number (RK-2026-XXXX)
-  const [regNo, setRegNo] = useState('');
   useEffect(() => {
-    const year = new Date().getFullYear();
-    const randomDigits = Math.floor(1000 + Math.random() * 9000);
-    setRegNo(`RK-${year}-${randomDigits}`);
+    const controller = new AbortController();
+    fetch('/api/courses', { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('Course catalog unavailable.');
+      const data = await response.json();
+      setCourses(data.courses);
+    }).catch(error => { if (error.name !== 'AbortError') setSubmissionError('Course catalog unavailable. Please refresh to retry.'); });
+    return () => controller.abort();
   }, []);
+
+  // Official Registration Number (issued only after admin confirms Enrolled status)
+  const [regNo, setRegNo] = useState('');
+
 
   const [formData, setFormData] = useState({
     regNo: '',
@@ -98,7 +105,7 @@ function RegisterFormContent() {
   // Handle course URL query parameter on initial load
   useEffect(() => {
     if (preselectedCourse) {
-      const match = ACADEMY_COURSES.find(
+      const match = courses.find(
         (c) => c.slug === preselectedCourse || c.id === preselectedCourse
       );
       if (match) {
@@ -111,7 +118,7 @@ function RegisterFormContent() {
         }));
       }
     }
-  }, [preselectedCourse]);
+  }, [preselectedCourse, courses]);
 
   // Keep WhatsApp in sync if "Same as Mobile" checked
   const handlePhoneChange = (val: string) => {
@@ -147,7 +154,7 @@ function RegisterFormContent() {
           : current
         : [...current, category];
 
-      const matchingCourses = ACADEMY_COURSES.filter((item) =>
+      const matchingCourses = courses.filter((item) =>
         nextCategories.includes(registrationCategory(item))
       );
       const stillValid =
@@ -174,7 +181,7 @@ function RegisterFormContent() {
   };
 
   const handleCourseSelect = (courseTitle: string) => {
-    const course = ACADEMY_COURSES.find((c) => c.title === courseTitle);
+    const course = courses.find((c) => c.title === courseTitle);
     setFormData((prev) => ({
       ...prev,
       coursePreference: courseTitle,
@@ -185,6 +192,8 @@ function RegisterFormContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    if (!courses.some(course => course.title === formData.coursePreference)) { setSubmissionError('Please select an available course.'); return; }
     setSubmissionError('');
     setPhoneError('');
     setWhatsappError('');
@@ -217,7 +226,7 @@ function RegisterFormContent() {
 
     const submissionPayload = {
       ...formData,
-      regNo: regNo || formData.regNo || `RK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+      regNo: '',
       fullName: `${formData.firstName} ${formData.lastName}`.trim() || formData.signature,
     };
 
@@ -230,7 +239,7 @@ function RegisterFormContent() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setRegNo(data.data?.regNo || submissionPayload.regNo);
+        setRegNo(data.data?.regNo || '');
         setSubmitted(true);
       } else {
         setSubmissionError(data.error || 'Registration failed. Please try again or contact our hotline.');
@@ -278,7 +287,7 @@ function RegisterFormContent() {
             <div className="flex justify-between items-center border-b border-slate-200 pb-2">
               <span className="text-slate-500 font-semibold">Registration No:</span>
               <span className="font-mono font-bold text-[#0A3663] bg-white px-2.5 py-1 rounded-md border border-slate-200">
-                {regNo}
+                {regNo || 'Pending Approval (Issued on Enrollment)'}
               </span>
             </div>
             <div className="flex justify-between items-center border-b border-slate-200 pb-2">
@@ -445,8 +454,8 @@ function RegisterFormContent() {
                 </div>
                 <div className="flex items-center justify-center sm:justify-end gap-2 text-xs font-bold text-slate-700">
                   <span className="text-slate-500">Registration No:</span>
-                  <span className="font-mono text-sm font-black text-[#0098DA] bg-white px-2.5 py-0.5 rounded-md border border-slate-300 shadow-2xs">
-                    {regNo || 'RK-2026-XXXX'}
+                  <span className="font-mono text-xs sm:text-sm font-black text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200 shadow-2xs">
+                    {regNo || 'Pending Approval'}
                   </span>
                 </div>
               </div>
@@ -531,8 +540,8 @@ function RegisterFormContent() {
                   <input id="registration-1"
                     type="text"
                     readOnly
-                    value={regNo || 'RK-2026-XXXX'}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-100 font-mono font-bold text-[#0A3663]"
+                    value={regNo || 'Pending — Issued Upon Enrollment'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-100 font-mono font-semibold text-slate-500"
                   />
                 </div>
               </div>
@@ -794,7 +803,7 @@ function RegisterFormContent() {
                   onChange={(e) => handleCourseSelect(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:ring-2 focus:ring-[#0098DA] bg-white font-medium"
                 >
-                  {ACADEMY_COURSES.filter((course) => selectedCategories.includes(registrationCategory(course))).map((course) => (
+                  {courses.filter((course) => selectedCategories.includes(registrationCategory(course))).map((course) => (
                     <option key={course.slug} value={course.title}>{course.title}</option>
                   ))}
                   {selectedCategories.includes('Other') && (

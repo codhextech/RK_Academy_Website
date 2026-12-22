@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import SiteLayoutWrapper from '@/components/layout/SiteLayoutWrapper';
-import { SITE_URL, R2_MEDIA } from '@/lib/constants';
+import { SITE_URL, R2_MEDIA, R2_PUBLIC_BASE } from '@/lib/constants';
 
 export const metadata: Metadata = {
   title: 'IELTS & PTE Classes in Kilinochchi, Sri Lanka | RK International Language Academy',
@@ -64,12 +64,12 @@ export default function RootLayout({
       <head>
         <link
           rel="preconnect"
-          href="https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev"
+          href={R2_PUBLIC_BASE}
           crossOrigin="anonymous"
         />
         <link
           rel="dns-prefetch"
-          href="https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev"
+          href={R2_PUBLIC_BASE}
         />
       </head>
       <body

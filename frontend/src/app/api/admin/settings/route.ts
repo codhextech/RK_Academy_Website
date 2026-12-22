@@ -41,18 +41,36 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+
+    for (const [key, val] of Object.entries(body as Record<string, unknown>)) {
+      if (val !== undefined && typeof val !== 'string' && typeof val !== 'number') {
+        return NextResponse.json({ success: false, error: `Invalid setting field: ${key}.` }, { status: 400 });
+      }
+      if (typeof val === 'string' && val.length > 1000) {
+        return NextResponse.json({ success: false, error: `Setting field too long: ${key}.` }, { status: 400 });
+      }
+    }
+
     await syncFromMongoDBIfNeeded(true);
-    const body = await request.json();
     const updated = updateAcademySettings(body);
-
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Academy Settings Updated',
-      message: `${auth.user!.name} (@${auth.user!.username}) updated Academy Site Settings`,
-      href: '/admin/settings',
-      module: 'Settings',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Academy Settings Updated',
+        message: `${auth.user!.name} (@${auth.user!.username}) updated Academy Site Settings`,
+        href: '/admin/settings',
+        module: 'Settings',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
+
     revalidatePath('/', 'layout');
 
     return NextResponse.json({

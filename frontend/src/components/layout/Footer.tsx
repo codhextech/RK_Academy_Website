@@ -163,21 +163,40 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar: Compact Copyright & Privacy / Terms without giant gaps */}
-        <div className="mt-5 pt-3.5 border-t border-sky-950/80 flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] sm:text-xs text-slate-400">
-          <p className="text-center sm:text-left">
-            © 2026 RK International Language Academy. Developed by <span className="text-slate-200 font-semibold">Codhex Technologies (Pvt) Ltd</span>.
-          </p>
-          <div className="flex items-center gap-3">
-            <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
-            <span className="text-slate-600">•</span>
-            <Link href="/terms" className="hover:text-white transition-colors">Terms & Conditions</Link>
-            <span className="text-slate-600">•</span>
-            <Link href="/admin/login" className="hover:text-sky-300 transition-colors inline-flex items-center gap-1 text-[11px] text-slate-400">
-              <Lock className="w-3 h-3 text-sky-400" />
-              <span>Staff Portal</span>
-            </Link>
-          </div>
-        </div>
+        {(() => {
+          const rawDevUrl = process.env.NEXT_PUBLIC_DEVELOPER_URL?.trim() || '';
+          const developerUrl = /^https?:\/\//i.test(rawDevUrl) ? rawDevUrl : '';
+          return (
+            <div className="mt-5 pt-3.5 border-t border-sky-950/80 flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] sm:text-xs text-slate-400">
+              <p className="text-center sm:text-left">
+                © 2026 RK International Language Academy. Developed by{' '}
+                {developerUrl ? (
+                  <a
+                    href={developerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-slate-200 hover:text-[#0098DA] font-semibold underline decoration-slate-500/50 hover:decoration-[#0098DA] transition-colors"
+                  >
+                    CodHex Technologies
+                  </a>
+                ) : (
+                  <span className="text-slate-200 font-semibold">CodHex Technologies</span>
+                )}
+                .
+              </p>
+              <div className="flex items-center gap-3">
+                <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+                <span className="text-slate-600">•</span>
+                <Link href="/terms" className="hover:text-white transition-colors">Terms & Conditions</Link>
+                <span className="text-slate-600">•</span>
+                <Link href="/admin/login" className="hover:text-sky-300 transition-colors inline-flex items-center gap-1 text-[11px] text-slate-400">
+                  <Lock className="w-3 h-3 text-sky-400" />
+                  <span>Staff Portal</span>
+                </Link>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </footer>
   );

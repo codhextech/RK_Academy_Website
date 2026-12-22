@@ -48,43 +48,78 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded(true);
-    const body = await request.json();
-    const { username, name, password, role, permissions } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+    const { username, name, password, role, permissions } = body as Record<string, unknown>;
 
-    if (!username || !password) {
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password.trim()) {
       return NextResponse.json(
         { success: false, error: 'Username and password are required.' },
         { status: 400 }
       );
     }
 
+    const cleanUsername = username.trim();
+    if (cleanUsername.length > 50 || !/^[a-zA-Z0-9._-]+$/.test(cleanUsername)) {
+      return NextResponse.json(
+        { success: false, error: 'Username must contain only letters, numbers, dots, underscores, or hyphens (max 50 chars).' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length > 1024) {
+      return NextResponse.json({ success: false, error: 'Password is too long.' }, { status: 400 });
+    }
+
+    if (name !== undefined && (typeof name !== 'string' || name.trim().length > 120)) {
+      return NextResponse.json({ success: false, error: 'Invalid display name.' }, { status: 400 });
+    }
+
+    if (role !== undefined && role !== 'superadmin' && role !== 'staff') {
+      return NextResponse.json({ success: false, error: 'Role must be superadmin or staff.' }, { status: 400 });
+    }
+
+    const permInput = (permissions && typeof permissions === 'object' && !Array.isArray(permissions))
+      ? (permissions as Record<string, unknown>)
+      : {};
+    const safePermissions = {
+      enquiries: permInput.enquiries !== undefined ? Boolean(permInput.enquiries) : true,
+      courses: Boolean(permInput.courses),
+      trainers: Boolean(permInput.trainers),
+      blog: Boolean(permInput.blog),
+      settings: Boolean(permInput.settings),
+      testimonials: Boolean(permInput.testimonials),
+    };
+
+    await syncFromMongoDBIfNeeded(true);
     const result = createAdminUser({
-      username,
-      name: name || username,
+      username: cleanUsername,
+      name: typeof name === 'string' && name.trim() ? name.trim() : cleanUsername,
       password,
       role: role === 'superadmin' ? 'superadmin' : 'staff',
-      permissions: permissions || {
-        enquiries: true,
-        courses: false,
-        blog: false,
-        settings: false,
-        testimonials: false,
-      },
+      permissions: safePermissions,
     });
 
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+      const status = /already exists/i.test(result.error || '') ? 409 : 400;
+      return NextResponse.json({ success: false, error: result.error }, { status });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Admin Account Created',
-      message: `${auth.user!.name} (@${auth.user!.username}) created admin account @${result.user?.username}`,
-      href: '/admin/admins',
-      module: 'Admins',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Admin Account Created',
+        message: `${auth.user!.name} (@${auth.user!.username}) created admin account @${result.user?.username}`,
+        href: '/admin/admins',
+        module: 'Admins',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification after durable user creation
+    }
 
     return NextResponse.json({
       success: true,
@@ -105,9 +140,11 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    await syncFromMongoDBIfNeeded(true);
-    const body = await request.json();
-    const { id, maxAdminsLimit, ...updates } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: 'A valid JSON object is required.' }, { status: 400 });
+    }
+    const { id, maxAdminsLimit, name, role, permissions, active, password } = body as Record<string, unknown>;
 
     // Admin limit is strictly fixed at 4 accounts and cannot be changed
     if (typeof maxAdminsLimit === 'number') {
@@ -117,27 +154,65 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    if (!id) {
+    if (typeof id !== 'string' || !id.trim()) {
       return NextResponse.json({ success: false, error: 'User ID is required.' }, { status: 400 });
     }
 
-    const result = updateAdminUser(id, updates);
-    if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 120)) {
+      return NextResponse.json({ success: false, error: 'Invalid display name.' }, { status: 400 });
+    }
+    if (role !== undefined && role !== 'superadmin' && role !== 'staff') {
+      return NextResponse.json({ success: false, error: 'Role must be superadmin or staff.' }, { status: 400 });
+    }
+    if (active !== undefined && typeof active !== 'boolean') {
+      return NextResponse.json({ success: false, error: 'Active flag must be a boolean.' }, { status: 400 });
+    }
+    if (password !== undefined && (typeof password !== 'string' || password.length > 1024)) {
+      return NextResponse.json({ success: false, error: 'Invalid password.' }, { status: 400 });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: updates.password ? 'Admin Password Updated' : 'Admin Account Updated',
-      message: `${auth.user!.name} (@${auth.user!.username}) updated @${result.user?.username}`,
-      href: '/admin/admins',
-      module: 'Admins',
+    let safePermissions: Record<string, boolean> | undefined;
+    if (permissions !== undefined) {
+      if (!permissions || typeof permissions !== 'object' || Array.isArray(permissions)) {
+        return NextResponse.json({ success: false, error: 'Invalid permissions object.' }, { status: 400 });
+      }
+      const p = permissions as Record<string, unknown>;
+      safePermissions = {};
+      for (const k of ['enquiries', 'courses', 'trainers', 'blog', 'settings', 'testimonials']) {
+        if (p[k] !== undefined) safePermissions[k] = Boolean(p[k]);
+      }
+    }
+
+    await syncFromMongoDBIfNeeded(true);
+    const result = updateAdminUser(id.trim(), {
+      ...(name !== undefined ? { name: (name as string).trim() } : {}),
+      ...(role !== undefined ? { role: role as 'superadmin' | 'staff' } : {}),
+      ...(active !== undefined ? { active: active as boolean } : {}),
+      ...(password !== undefined ? { password: password as string } : {}),
+      ...(safePermissions !== undefined ? { permissions: safePermissions } : {}),
     });
+    if (!result.success) {
+      const status = result.error === 'User not found.' ? 404 : 400;
+      return NextResponse.json({ success: false, error: result.error }, { status });
+    }
 
     await waitForStorePersistence();
 
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: password ? 'Admin Password Updated' : 'Admin Account Updated',
+        message: `${auth.user!.name} (@${auth.user!.username}) updated @${result.user?.username}`,
+        href: '/admin/admins',
+        module: 'Admins',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
+
     return NextResponse.json({
       success: true,
-      message: updates.password ? 'Password updated successfully.' : 'User details & permissions updated.',
+      message: password ? 'Password updated successfully.' : 'User details & permissions updated.',
       user: result.user,
     });
   } catch (error) {
@@ -165,17 +240,23 @@ export async function DELETE(request: NextRequest) {
     const target = getAllUsers().find((u) => u.id === id);
     const result = deleteAdminUser(id);
     if (!result.success) {
-      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+      const status = result.error === 'User not found.' ? 404 : 400;
+      return NextResponse.json({ success: false, error: result.error }, { status });
     }
 
-    notifySuperAdminsOfAdminChange(auth.user!, {
-      title: 'Admin Account Deleted',
-      message: `${auth.user!.name} (@${auth.user!.username}) deleted admin account @${target?.username || id}`,
-      href: '/admin/admins',
-      module: 'Admins',
-    });
-
     await waitForStorePersistence();
+
+    try {
+      notifySuperAdminsOfAdminChange(auth.user!, {
+        title: 'Admin Account Deleted',
+        message: `${auth.user!.name} (@${auth.user!.username}) deleted admin account @${target?.username || id}`,
+        href: '/admin/admins',
+        module: 'Admins',
+      });
+      await waitForStorePersistence();
+    } catch {
+      // Best-effort notification
+    }
 
     return NextResponse.json({
       success: true,

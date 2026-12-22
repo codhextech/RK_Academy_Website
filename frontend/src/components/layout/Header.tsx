@@ -234,6 +234,8 @@ export default function Header() {
                   : 'text-slate-700 hover:text-[#0A3663] hover:bg-slate-100'
               }`}
               aria-label="Toggle Navigation"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
             >
               {mobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
             </button>
@@ -243,7 +245,7 @@ export default function Header() {
 
       {/* FLOATING MOBILE SLIDE-DOWN DRAWER */}
       {mobileMenuOpen && (
-        <div className="lg:hidden site-container pointer-events-auto mt-2">
+        <div id="mobile-navigation" className="lg:hidden site-container pointer-events-auto mt-2">
           <div className="bg-white/98 backdrop-blur-xl rounded-2xl border border-slate-200/90 shadow-2xl px-4 pt-2 pb-5 space-y-3">
           <div className="space-y-1">
             {NAV_LINKS.map((link) => {

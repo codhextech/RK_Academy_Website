@@ -3,7 +3,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { CheckCircle2, Phone } from 'lucide-react';
 import { ACADEMY_INFO, R2_MEDIA } from '@/lib/constants';
-import { ACADEMY_FACULTY_AND_STAFF } from '@/lib/trainersData';
 import { getAllTrainers, syncFromMongoDBIfNeeded } from '@/lib/server/store';
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +17,7 @@ export const metadata = {
 export default async function TrainersPage() {
   await syncFromMongoDBIfNeeded(true);
   const storedTrainers = getAllTrainers();
-  const trainers =
-    storedTrainers.length > 0
-      ? storedTrainers.filter((t) => t.active !== false)
-      : ACADEMY_FACULTY_AND_STAFF;
+  const trainers = storedTrainers.filter((t) => t.active !== false);
 
   const gridClassName =
     trainers.length === 1

@@ -24,15 +24,12 @@ import {
   ExamResultItem,
   AcademyEventItem,
   StudentStoryItem,
-  INITIAL_EXAM_RESULTS,
-  INITIAL_ACADEMY_EVENTS,
-  INITIAL_STUDENT_STORIES,
 } from '@/lib/successData';
 
 export default function StudentSuccessClient({
-  initialExamResults = INITIAL_EXAM_RESULTS,
-  initialEvents = INITIAL_ACADEMY_EVENTS,
-  initialStories = INITIAL_STUDENT_STORIES,
+  initialExamResults = [],
+  initialEvents = [],
+  initialStories = [],
   whatsappNumber = ACADEMY_INFO.whatsappNumber,
 }: {
   initialExamResults?: ExamResultItem[];
@@ -50,9 +47,9 @@ export default function StudentSuccessClient({
     setShowTamil((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const [examResults, setExamResults] = useState<ExamResultItem[]>(initialExamResults);
-  const [events, setEvents] = useState<AcademyEventItem[]>(initialEvents);
-  const [stories, setStories] = useState<StudentStoryItem[]>(initialStories);
+  const examResults = initialExamResults;
+  const events = initialEvents;
+  const stories = initialStories;
 
   // Lightbox Modal State
   const [lightbox, setLightbox] = useState<{
@@ -65,26 +62,6 @@ export default function StudentSuccessClient({
     image: '',
     title: '',
   });
-
-  // Sync updated data from API if updated on background tab
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const res = await fetch('/api/admin/success');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success) {
-            if (data.examResults?.length) setExamResults(data.examResults);
-            if (data.events?.length) setEvents(data.events);
-            if (data.stories?.length) setStories(data.stories);
-          }
-        }
-      } catch {
-        // Keep server-hydrated initial state
-      }
-    }
-    loadData();
-  }, []);
 
   // Scroll-Spy: Track which section is active as user scrolls
   useEffect(() => {

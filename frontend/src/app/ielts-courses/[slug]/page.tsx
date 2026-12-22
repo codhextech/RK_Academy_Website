@@ -42,7 +42,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   await syncFromMongoDBIfNeeded();
-  const course = getLiveCourseBySlug(slug) || getCourseBySlug(slug);
+  const course = getLiveCourseBySlug(slug);
 
   if (!course || course.active === false) {
     return {
@@ -86,7 +86,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CourseDetailPage({ params }: PageProps) {
   const { slug } = await params;
   await syncFromMongoDBIfNeeded();
-  const course = getLiveCourseBySlug(slug) || getCourseBySlug(slug);
+  const course = getLiveCourseBySlug(slug);
 
   if (!course || course.active === false) {
     notFound();
@@ -138,7 +138,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
   };
 
   const liveCourses = getAllCourses().filter((c) => c.active !== false);
-  const otherCourses = (liveCourses.length > 0 ? liveCourses : ACADEMY_COURSES)
+  const otherCourses = (liveCourses)
     .filter((c) => c.slug !== course.slug)
     .slice(0, 3);
 
