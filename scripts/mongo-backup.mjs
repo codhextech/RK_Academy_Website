@@ -1,8 +1,17 @@
 import fs from 'node:fs';
+import dns from 'node:dns';
 import crypto from 'node:crypto';
 import { MongoClient } from 'mongodb';
 const [operation, file] = process.argv.slice(2);
 if (!['backup', 'restore'].includes(operation) || !file || !process.env.MONGODB_URI) throw new Error('Set MONGODB_URI; usage: node scripts/mongo-backup.mjs backup|restore FILE');
+if (process.env.MONGODB_URI.startsWith('mongodb+srv://')) {
+  try {
+    const servers = dns.getServers();
+    if (servers.length === 0 || servers.every((s) => s === '127.0.0.1' || s === '::1' || s === 'localhost')) {
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+    }
+  } catch {}
+}
 const collections = ['settings','courses','trainers','blogs','users','enquiries','examresults','events','stories','notifications'];
 const client = await MongoClient.connect(process.env.MONGODB_URI);
 try {

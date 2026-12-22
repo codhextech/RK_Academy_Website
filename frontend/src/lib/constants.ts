@@ -1,7 +1,7 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://rkacademy.lk').replace(/\/$/, '');
 
 export const R2_PUBLIC_BASE = (
-  process.env.NEXT_PUBLIC_R2_PUBLIC_URL || 'https://pub-ff33384a505c4c0ab3bda1c1e0b82151.r2.dev'
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL || 'https://pub-d44732c4d6d544d1928cd5b9e9ce6793.r2.dev'
 ).replace(/\/$/, '');
 
 const legacyMedia = new Map([
